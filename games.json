@@ -1,5 +1,32 @@
 [
   {
+    "slug": "suburban-dead",
+    "title": "Suburban Dead",
+    "description": "3D Three.js suburban zombie survival FPS with A* pathfinding hordes, Acid Spitters, Boss Juggernauts, 4 weapons including a 4.2x scoped sniper rifle, dynamic drops, save/load, and mobile touch support across 4 neighborhoods.",
+    "controls": [
+      "WASD: Move",
+      "Mouse: Aim & Shoot",
+      "Right-Click: Scope / Elbow",
+      "1-4 / Wheel: Switch Weapons",
+      "R: Reload",
+      "V: Elbow Strike",
+      "F: Flashlight",
+      "M: Horror Music",
+      "Shift: Sprint",
+      "Space: Jump",
+      "Esc: Pause & Save"
+    ],
+    "tags": [
+      "FPS",
+      "3D",
+      "Survival",
+      "Three.js"
+    ],
+    "preview": "preview.svg",
+    "accent": "#ef4444",
+    "updated": "2026-12-12"
+  },
+  {
     "slug": "sky-racer",
     "title": "Sky Racer",
     "description": "Soar across a sunlit 3D island and four floating sky islands on a boost-powered glider, collecting all 8 glowing emeralds across Daylight, Golden Sunset, and Starlight skies.",
