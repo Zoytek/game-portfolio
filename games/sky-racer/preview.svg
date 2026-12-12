@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0d2b52"/>
+      <stop offset="45%" stop-color="#1e6ba8"/>
+      <stop offset="78%" stop-color="#69c6e8"/>
+      <stop offset="100%" stop-color="#b7f0ff"/>
+    </linearGradient>
+    <linearGradient id="sunGlow" x1="50%" y1="0%" x2="50%" y2="100%">
+      <stop offset="0%" stop-color="#fff6c4" stop-opacity="0.95"/>
+      <stop offset="45%" stop-color="#ffd26a" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#ffd26a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ocean" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1384b5"/>
+      <stop offset="50%" stop-color="#0b5582"/>
+      <stop offset="100%" stop-color="#072c4a"/>
+    </linearGradient>
+    <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7affc8"/>
+      <stop offset="50%" stop-color="#1fe896"/>
+      <stop offset="100%" stop-color="#009c60"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#2effa4" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#2effa4" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="boostTrail" x1="100%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.9"/>
+      <stop offset="50%" stop-color="#2effa4" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#2effa4" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <filter id="softGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="20"/>
+    </filter>
+  </defs>
+
+  <!-- Sky Background -->
+  <rect width="1200" height="675" fill="url(#sky)"/>
+
+  <!-- Sun & Atmospheric Glow -->
+  <circle cx="940" cy="170" r="170" fill="url(#sunGlow)"/>
+  <circle cx="940" cy="170" r="46" fill="#fff7d6" opacity="0.95"/>
+
+  <!-- Soft Drifting Clouds -->
+  <g fill="#ffffff" opacity="0.72">
+    <ellipse cx="170" cy="145" rx="95" ry="28"/>
+    <ellipse cx="220" cy="130" rx="65" ry="26"/>
+    <ellipse cx="130" cy="138" rx="52" ry="20"/>
+
+    <ellipse cx="640" cy="105" rx="110" ry="24"/>
+    <ellipse cx="690" cy="92" rx="68" ry="22"/>
+
+    <ellipse cx="1060" cy="260" rx="85" ry="20"/>
+    <ellipse cx="1015" cy="252" rx="52" ry="18"/>
+  </g>
+
+  <!-- Floating Sky Island (Left) -->
+  <g transform="translate(215, 250)">
+    <polygon points="-88,0 88,0 52,58 10,82 -38,60" fill="#5e677a"/>
+    <polygon points="-88,0 0,0 -38,60" fill="#485164"/>
+    <ellipse cx="0" cy="0" rx="92" ry="18" fill="#34c77b"/>
+    <ellipse cx="0" cy="-2" rx="76" ry="11" fill="#53df93"/>
+    <!-- Mini pines -->
+    <polygon points="-48,-4 -36,-38 -24,-4" fill="#186d4b"/>
+    <polygon points="-28,-6 -18,-30 -8,-6" fill="#218a5f"/>
+    <!-- Emerald & Beacon -->
+    <rect x="28" y="-175" width="16" height="145" fill="url(#beam)"/>
+    <g transform="translate(36, -34)" filter="url(#glow)">
+      <polygon points="0,-24 16,-2 0,24 -16,-2" fill="url(#emeraldGrad)" stroke="#d8fff0" stroke-width="2"/>
+      <polygon points="0,-24 7,-2 0,24 -7,-2" fill="#c7ffea" opacity="0.45"/>
+    </g>
+  </g>
+
+  <!-- Floating Sky Island (Right Upper) -->
+  <g transform="translate(930, 290)">
+    <polygon points="-68,0 68,0 38,44 2,64 -34,42" fill="#636e82"/>
+    <polygon points="-68,0 0,0 -34,42" fill="#4b5468"/>
+    <ellipse cx="0" cy="0" rx="72" ry="14" fill="#32be75"/>
+    <ellipse cx="0" cy="-2" rx="58" ry="9" fill="#53df93"/>
+    <polygon points="22,-4 32,-32 42,-4" fill="#186d4b"/>
+    <g transform="translate(-14, -26)" filter="url(#glow)">
+      <polygon points="0,-18 12,-2 0,18 -12,-2" fill="url(#emeraldGrad)" stroke="#d8fff0" stroke-width="1.5"/>
+    </g>
+  </g>
+
+  <!-- Ocean Horizon -->
+  <rect x="0" y="455" width="1200" height="220" fill="url(#ocean)"/>
+  <g stroke="#7de8ff" stroke-opacity="0.25" stroke-width="2" fill="none">
+    <path d="M0,480 Q150,472 300,480 T600,480 T900,480 T1200,480"/>
+    <path d="M60,515 Q210,507 360,515 T660,515 T960,515 T1200,515"/>
+    <path d="M0,565 Q180,556 360,565 T720,565 T1080,565"/>
+    <path d="M90,620 Q280,610 470,620 T850,620 T1200,620"/>
+  </g>
+
+  <!-- Main Island -->
+  <g>
+    <!-- Sandy Base -->
+    <path d="M180,535 Q420,445 640,450 Q860,455 1040,535 Q850,575 610,578 Q350,575 180,535 Z" fill="#e5cf94"/>
+    <!-- Lush Island Hills -->
+    <path d="M230,520 Q360,415 510,435 Q620,315 735,435 Q850,415 980,520 Q790,545 610,545 Q400,545 230,520 Z" fill="#259960"/>
+    <!-- Central Mountain Peak -->
+    <polygon points="485,465 620,310 760,465" fill="#4f6075"/>
+    <polygon points="485,465 620,310 618,465" fill="#3c4c60"/>
+    <!-- Snow Cap -->
+    <polygon points="576,360 620,310 666,360 644,352 620,368 598,350" fill="#eef7ff"/>
+    <!-- Pine Tree Silhouettes -->
+    <g fill="#125c3e">
+      <polygon points="340,492 354,442 368,492"/>
+      <polygon points="370,498 386,438 402,498"/>
+      <polygon points="415,490 427,448 439,490"/>
+      <polygon points="790,494 805,440 820,494"/>
+      <polygon points="830,498 844,448 858,498"/>
+      <polygon points="865,505 877,462 889,505"/>
+    </g>
+    <!-- Peak Emerald Beacon -->
+    <rect x="613" y="135" width="14" height="150" fill="url(#beam)"/>
+    <g transform="translate(620, 282)" filter="url(#glow)">
+      <polygon points="0,-20 13,-2 0,20 -13,-2" fill="url(#emeraldGrad)" stroke="#d8fff0" stroke-width="1.8"/>
+    </g>
+  </g>
+
+  <!-- Boost Trail & Sleek Sky Racer Glider -->
+  <path d="M350,435 Q455,390 545,320" fill="none" stroke="url(#boostTrail)" stroke-width="18" stroke-linecap="round"/>
+  <path d="M365,442 Q465,398 552,328" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="4" stroke-linecap="round"/>
+
+  <g transform="translate(565, 305) rotate(-22)">
+    <!-- Swept Wings -->
+    <polygon points="-58,12 10,-12 72,8 12,18" fill="#f8fafc"/>
+    <polygon points="-58,12 10,-12 12,18" fill="#cbd5e1"/>
+    <!-- Wing Accent Stripes -->
+    <polygon points="-32,4 8,-8 44,3 10,8" fill="#0ea5e9"/>
+    <!-- Fuselage -->
+    <polygon points="-34,6 48,-2 12,14 -24,14" fill="#1e293b"/>
+    <polygon points="-8,3 34,-1 14,9 -6,9" fill="#38bdf8"/>
+    <!-- Thruster Glow -->
+    <circle cx="-30" cy="10" r="9" fill="#2effa4" filter="url(#glow)"/>
+    <circle cx="-30" cy="10" r="4.5" fill="#ffffff"/>
+  </g>
+
+  <!-- Frosted Glass Title Badge -->
+  <g transform="translate(48, 520)">
+    <rect x="0" y="0" width="440" height="108" rx="20" fill="#091322" fill-opacity="0.72" stroke="#ffffff" stroke-opacity="0.22" stroke-width="1.5"/>
+    <g transform="translate(46, 54)" filter="url(#glow)">
+      <polygon points="0,-24 18,-3 0,24 -18,-3" fill="url(#emeraldGrad)" stroke="#d8fff0" stroke-width="2"/>
+    </g>
+    <text x="86" y="54" fill="#ffffff" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="38" font-weight="800" letter-spacing="2">SKY RACER</text>
+    <text x="88" y="84" fill="#86efac" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="16" font-weight="600" letter-spacing="2.2">3D GLIDER EXPLORER · 8 EMERALDS</text>
+  </g>
+</svg>

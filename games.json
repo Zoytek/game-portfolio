@@ -1,5 +1,26 @@
 [
   {
+    "slug": "sky-racer",
+    "title": "Sky Racer",
+    "description": "Soar across a sunlit 3D island and four floating sky islands on a boost-powered glider, collecting all 8 glowing emeralds across Daylight, Golden Sunset, and Starlight skies.",
+    "controls": [
+      "WASD / Arrows: Steer & Move",
+      "Space: Jump & Glide",
+      "Shift: Boost & Climb",
+      "C: Follow / Orbit Camera",
+      "T: Cycle Sky Preset"
+    ],
+    "tags": [
+      "3D",
+      "Explorer",
+      "Glider",
+      "Three.js"
+    ],
+    "preview": "preview.svg",
+    "accent": "#2effa4",
+    "updated": "2026-12-12"
+  },
+  {
     "slug": "flag-rush",
     "title": "Flag Rush",
     "description": "Retro maze-driving arcade racer: grab all 10 flags before your fuel runs out while dodging rocks and stunning chasing red cars with smoke screens.",

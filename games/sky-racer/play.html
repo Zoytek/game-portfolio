@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sky Racer</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%235effb8'/%3E%3Cstop offset='100%25' stop-color='%2300a86b'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpolygon points='32,4 54,26 32,60 10,26' fill='url(%23g)' stroke='%23d8fff0' stroke-width='2.5'/%3E%3Cpolygon points='32,4 42,26 32,60 22,26' fill='%23b5ffe0' fill-opacity='0.35'/%3E%3C/svg%3E"
+  />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0a1424;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+      color: #f2f7ff;
+      user-select: none;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .glass-panel {
+      background: rgba(11, 19, 32, 0.54);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+    }
+
+    /* Top-left HUD */
+    .hud-top-left {
+      position: absolute;
+      top: 18px;
+      left: 18px;
+      width: 248px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #ffffff;
+    }
+
+    .brand-gem {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      filter: drop-shadow(0 0 6px rgba(46, 255, 164, 0.75));
+    }
+
+    .flight-badge {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #cce6ff;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .flight-badge.gliding {
+      background: rgba(56, 189, 248, 0.22);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.45);
+    }
+
+    .flight-badge.boosting {
+      background: rgba(251, 146, 60, 0.28);
+      color: #fed7aa;
+      border-color: rgba(251, 146, 60, 0.6);
+    }
+
+    .flight-badge.sky-island {
+      background: rgba(46, 255, 164, 0.2);
+      color: #86efac;
+      border-color: rgba(46, 255, 164, 0.45);
+    }
+
+    .emerald-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: rgba(16, 245, 140, 0.1);
+      border: 1px solid rgba(46, 255, 164, 0.25);
+    }
+
+    .emerald-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #c8ffea;
+    }
+
+    .emerald-count {
+      font-size: 18px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #42ffb0;
+      text-shadow: 0 0 12px rgba(46, 255, 164, 0.45);
+    }
+
+    .emerald-pips {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      gap: 5px;
+    }
+
+    .emerald-pip {
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .emerald-pip.collected {
+      background: #2effa4;
+      box-shadow: 0 0 8px rgba(46, 255, 164, 0.8);
+    }
+
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .telemetry-box {
+      padding: 7px 10px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .telemetry-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: rgba(226, 238, 255, 0.65);
+      margin-bottom: 2px;
+    }
+
+    .telemetry-value {
+      font-size: 16px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+    }
+
+    .telemetry-unit {
+      font-size: 11px;
+      font-weight: 500;
+      color: rgba(226, 238, 255, 0.65);
+      margin-left: 2px;
+    }
+
+    .boost-section {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .boost-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(226, 238, 255, 0.72);
+    }
+
+    .boost-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    .boost-fill {
+      height: 100%;
+      width: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8 0%, #34d399 60%, #fbbf24 100%);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+      transition: width 0.08s linear, filter 0.15s ease;
+    }
+
+    .boost-fill.active {
+      filter: brightness(1.25) saturate(1.2);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.8);
+    }
+
+    /* Top-right Pills */
+    .hud-top-right {
+      position: absolute;
+      top: 18px;
+      right: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: rgba(11, 19, 32, 0.56);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+      color: #f5f9ff;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .pill-btn:hover {
+      background: rgba(22, 36, 58, 0.72);
+      border-color: rgba(255, 255, 255, 0.34);
+      transform: translateY(-1px);
+    }
+
+    .pill-btn:active {
+      transform: translateY(0);
+    }
+
+    .pill-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px currentColor;
+      flex-shrink: 0;
+    }
+
+    .pill-dot.daylight {
+      background: #38bdf8;
+      color: #38bdf8;
+    }
+
+    .pill-dot.sunset {
+      background: #fb923c;
+      color: #fb923c;
+    }
+
+    .pill-dot.starlight {
+      background: #a78bfa;
+      color: #a78bfa;
+    }
+
+    .keycap {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      border-radius: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: #e6f2ff;
+    }
+
+    /* Toast notification */
+    .emerald-toast {
+      position: absolute;
+      top: 22px;
+      left: 50%;
+      transform: translate(-50%, -12px);
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #d1fae5;
+      border-color: rgba(46, 255, 164, 0.45);
+      opacity: 0;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .emerald-toast.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Bottom-center controls bar */
+    .hud-bottom {
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 9px 18px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 12px;
+      color: rgba(235, 245, 255, 0.88);
+      white-space: nowrap;
+    }
+
+    .control-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .control-sep {
+      color: rgba(255, 255, 255, 0.28);
+    }
+
+    /* Victory Overlay */
+    .victory-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(5, 10, 20, 0.5);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+      z-index: 30;
+    }
+
+    .victory-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .victory-card {
+      width: min(420px, calc(100vw - 32px));
+      padding: 32px 28px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      border-color: rgba(46, 255, 164, 0.35);
+      transform: scale(0.94);
+      transition: transform 0.35s ease;
+    }
+
+    .victory-overlay.visible .victory-card {
+      transform: scale(1);
+    }
+
+    .victory-badge {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #42ffb0;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(46, 255, 164, 0.14);
+      border: 1px solid rgba(46, 255, 164, 0.35);
+    }
+
+    .victory-title {
+      font-size: 28px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #ffffff;
+    }
+
+    .victory-subtitle {
+      font-size: 14px;
+      line-height: 1.5;
+      color: rgba(226, 238, 255, 0.78);
+    }
+
+    .victory-time-box {
+      width: 100%;
+      padding: 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .victory-time-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(226, 238, 255, 0.65);
+      margin-bottom: 4px;
+    }
+
+    .victory-time-value {
+      font-size: 32px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #42ffb0;
+    }
+
+    .play-again-btn {
+      margin-top: 4px;
+      width: 100%;
+      padding: 13px 20px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
+      color: #052016;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.4);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .play-again-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .play-again-btn:active {
+      transform: translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      .hud-bottom {
+        font-size: 11px;
+        gap: 8px;
+        padding: 8px 12px;
+        max-width: calc(100vw - 24px);
+        overflow-x: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="hud-layer">
+    <!-- Top-Left Telemetry & Emerald Panel -->
+    <aside class="glass-panel hud-top-left" aria-label="Flight HUD">
+      <div class="brand-row">
+        <div class="brand-title">
+          <svg class="brand-gem" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <polygon points="12,1 21,9 12,23 3,9" fill="#2effa4" stroke="#d8fff0" stroke-width="1.5" />
+          </svg>
+          <span>Sky Racer</span>
+        </div>
+        <span id="flight-status" class="flight-badge">Ready</span>
+      </div>
+
+      <div class="emerald-row">
+        <div class="emerald-label">
+          <span>Emeralds</span>
+        </div>
+        <div id="emerald-counter" class="emerald-count">0 / 8</div>
+      </div>
+
+      <div id="emerald-pips" class="emerald-pips" aria-hidden="true">
+        <span class="emerald-pip"></span>
+        <span class="emerald-pip"></span>
+        <span class="emerald-pip"></span>
+        <span class="emerald-pip"></span>
+        <span class="emerald-pip"></span>
+        <span class="emerald-pip"></span>
+        <span class="emerald-pip"></span>
+        <span class="emerald-pip"></span>
+      </div>
+
+      <div class="telemetry-grid">
+        <div class="telemetry-box">
+          <div class="telemetry-label">Speed</div>
+          <div class="telemetry-value">
+            <span id="hud-speed">0</span><span class="telemetry-unit">m/s</span>
+          </div>
+        </div>
+        <div class="telemetry-box">
+          <div class="telemetry-label">Altitude</div>
+          <div class="telemetry-value">
+            <span id="hud-altitude">0</span><span class="telemetry-unit">m</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="boost-section">
+        <div class="boost-header">
+          <span>Boost</span>
+          <span id="hud-boost-pct">100%</span>
+        </div>
+        <div class="boost-track">
+          <div id="hud-boost-fill" class="boost-fill"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Emerald Pickup Toast -->
+    <div id="emerald-toast" class="glass-panel emerald-toast" role="status" aria-live="polite"></div>
+
+    <!-- Top-Right Interactive Pills -->
+    <div class="hud-top-right">
+      <button id="sky-preset-btn" class="pill-btn" type="button" title="Cycle Sky Preset (T)">
+        <span id="sky-preset-dot" class="pill-dot daylight"></span>
+        <span id="sky-preset-label">Daylight</span>
+        <span class="keycap">T</span>
+      </button>
+      <button id="camera-mode-btn" class="pill-btn" type="button" title="Toggle Camera Mode (C)">
+        <span id="camera-mode-label">Follow</span>
+        <span class="keycap">C</span>
+      </button>
+    </div>
+
+    <!-- Bottom-Center Controls Bar -->
+    <div class="glass-panel hud-bottom" aria-label="Controls">
+      <span class="control-item"><span class="keycap">WASD</span> / <span class="keycap">Arrows</span> Move</span>
+      <span class="control-sep">·</span>
+      <span class="control-item"><span class="keycap">Space</span> Jump/Glide</span>
+      <span class="control-sep">·</span>
+      <span class="control-item"><span class="keycap">Shift</span> Boost</span>
+      <span class="control-sep">·</span>
+      <span class="control-item"><span class="keycap">C</span> Camera</span>
+      <span class="control-sep">·</span>
+      <span class="control-item"><span class="keycap">T</span> Sky</span>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div id="victory-overlay" class="victory-overlay" aria-hidden="true">
+    <div class="glass-panel victory-card">
+      <div class="victory-badge">8 / 8 Emeralds</div>
+      <h1 class="victory-title">Sky Master!</h1>
+      <p class="victory-subtitle">
+        You collected every emerald across the island and floating sky islands.
+      </p>
+      <div class="victory-time-box">
+        <div class="victory-time-label">Completion Time</div>
+        <div id="victory-time" class="victory-time-value">00:00.0</div>
+      </div>
+      <button id="play-again-btn" class="play-again-btn" type="button">Play Again</button>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
