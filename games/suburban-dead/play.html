@@ -3522,50 +3522,6 @@
       ring.position.set(0, 0.074, rz); sniperGroup.add(ring);
     });
 
-    // 4) Detailed M24 Marksman Sniper Rifle (Long Barrel + High-Magnification Scope)
-    const sniperGroup = new THREE.Group();
-    sniperGroup.position.set(0.25, -0.25, -0.50);
-    sniperGroup.visible = false;
-    weaponPivot.add(sniperGroup);
-
-    const snChassis = new THREE.Mesh(createBeveledBox(0.058, 0.068, 0.44, 0.014), gripMat);
-    snChassis.position.set(0, 0.004, 0.04); sniperGroup.add(snChassis);
-    const snReceiver = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.24, 16), gunDarkMat);
-    snReceiver.rotation.x = Math.PI / 2; snReceiver.position.set(0, 0.042, 0.02); sniperGroup.add(snReceiver);
-    // Long fluted sniper barrel + muzzle brake
-    const snBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.017, 0.78, 16), gunSlideMat);
-    snBarrel.rotation.x = Math.PI / 2; snBarrel.position.set(0, 0.042, -0.47); sniperGroup.add(snBarrel);
-    const snBrake = new THREE.Mesh(createBeveledBox(0.032, 0.028, 0.075, 0.006), gunDarkMat);
-    snBrake.position.set(0, 0.042, -0.87); sniperGroup.add(snBrake);
-    // Tactical stock + raised cheek rest + short box mag
-    const snStock = new THREE.Mesh(createBeveledBox(0.050, 0.088, 0.26, 0.014), gripMat);
-    snStock.position.set(0, -0.018, 0.34); sniperGroup.add(snStock);
-    const snCheek = new THREE.Mesh(createBeveledBox(0.044, 0.028, 0.14, 0.01), gunDarkMat);
-    snCheek.position.set(0, 0.036, 0.32); sniperGroup.add(snCheek);
-    const snMag = new THREE.Mesh(createBeveledBox(0.036, 0.095, 0.078, 0.008), gunDarkMat);
-    snMag.position.set(0, -0.056, -0.03); sniperGroup.add(snMag);
-    // Animated bolt handle
-    const snBolt = new THREE.Group();
-    snBolt.position.set(0.03, 0.044, 0.08);
-    const snBoltStem = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.05, 8), gunSlideMat);
-    snBoltStem.rotation.z = -Math.PI / 2.4; snBoltStem.position.set(0.016, -0.008, 0); snBolt.add(snBoltStem);
-    const snBoltKnob = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 8), gunDarkMat);
-    snBoltKnob.position.set(0.038, -0.018, 0); snBolt.add(snBoltKnob);
-    sniperGroup.add(snBolt);
-    // High-magnification Scope (tube, objective bell, eyepiece, rings, lens glass)
-    const snScopeTube = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.30, 12), gunDarkMat);
-    snScopeTube.rotation.x = Math.PI / 2; snScopeTube.position.set(0, 0.098, -0.04); sniperGroup.add(snScopeTube);
-    const snScopeObj = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.018, 0.11, 14), gunDarkMat);
-    snScopeObj.rotation.x = Math.PI / 2; snScopeObj.position.set(0, 0.098, -0.23); sniperGroup.add(snScopeObj);
-    const snScopeEye = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.018, 0.075, 12), gunDarkMat);
-    snScopeEye.rotation.x = Math.PI / 2; snScopeEye.position.set(0, 0.098, 0.14); sniperGroup.add(snScopeEye);
-    const snScopeLens = new THREE.Mesh(new THREE.CircleGeometry(0.019, 14), new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45 }));
-    snScopeLens.position.set(0, 0.098, 0.178); sniperGroup.add(snScopeLens);
-    [-0.12, 0.05].forEach((rz) => {
-      const ring = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.044, 0.022), gunSlideMat);
-      ring.position.set(0, 0.074, rz); sniperGroup.add(ring);
-    });
-
     const muzzleFlash = new THREE.Mesh(
       new THREE.ConeGeometry(0.075, 0.26, 6),
       new THREE.MeshBasicMaterial({ color: 0xffd25a, transparent: true, opacity: 0.92 })
