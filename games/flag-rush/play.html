@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Flag Rush</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden;overscroll-behavior:none;touch-action:none;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;box-sizing:border-box;padding-top:env(safe-area-inset-top)}
+body.touch.portrait{justify-content:flex-start}
+#wrap{position:relative;line-height:0}
+canvas{display:block;image-rendering:pixelated;touch-action:none}
+#wrap::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,rgba(0,0,0,.18) 2px 3px)}
+#pad{display:none;position:fixed;left:0;right:0;bottom:0;box-sizing:border-box;padding:0 14px calc(14px + env(safe-area-inset-bottom));
+  align-items:flex-end;justify-content:space-between;gap:12px;pointer-events:none}
+body.touch #pad{display:flex}
+#pad button{pointer-events:auto;touch-action:none;font:700 13px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;color:#39d0d8;
+  background:rgba(57,208,216,.12);border:2px solid #39d0d8;border-radius:12px;width:76px;height:48px;padding:0;cursor:pointer}
+#pad button.on,#pad button:active{background:#39d0d8;color:#000}
+#pad #bP{order:0}#pad #bM{order:2}
+#pad #bS{order:1;flex:0 1 220px;width:auto;height:84px;font-size:24px;color:#ffe02e;border-color:#ffe02e;background:rgba(255,224,46,.12)}
+#pad #bS.on{background:#ffe02e;color:#000}
+body.touch:not(.portrait) #pad{left:auto;flex-direction:column-reverse;align-items:flex-end;justify-content:flex-start;padding-right:max(14px,env(safe-area-inset-right))}
+body.touch:not(.portrait) #pad #bS{order:0;flex:none;width:130px;height:84px}
+body.touch:not(.portrait) #pad #bP,body.touch:not(.portrait) #pad #bM{order:1;height:40px}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="288" height="224" aria-label="Flag Rush maze driving game"></canvas></div>
+<div id="pad">
+  <button id="bP" type="button">PAUSE</button>
+  <button id="bS" type="button">SMOKE</button>
+  <button id="bM" type="button">SOUND</button>
+</div>
+<script>
+"use strict";
+const T=16, COLS=35, ROWS=31;
+// screen layout: landscape = view left + HUD right; portrait = HUD strip on top + tall view
+let CW=288,CH=224,VX=0,VY=0,VW=216,VH=224,portrait=false;
+let touch=false;try{touch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window}catch(e){}
+const buzz=n=>{try{navigator.vibrate&&navigator.vibrate(n)}catch(e){}};
+const DIRS=[[0,-1],[1,0],[0,1],[-1,0]]; // up right down left
+const cv=document.getElementById('c'), g=cv.getContext('2d');
+
+/* ---------- maze: carve a spanning tree, then remove every dead end ---------- */
+let map=[];
+const open=(x,y)=>x>=0&&y>=0&&x<COLS&&y<ROWS&&map[y][x]===0;
+const exits=(x,y)=>[0,1,2,3].filter(d=>open(x+DIRS[d][0],y+DIRS[d][1]));
+function rng(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}}
+function makeMaze(round){
+  // a coarse road grid (3x3 blocks), then roads are removed to merge blocks into bigger shapes
+  const r=rng(round*7919+11), G=4, NX=(COLS-3)/G+1, NY=(ROWS-3)/G+1;
+  const links=new Set(), edges=[], key=(a,b)=>a+':'+b;
+  for(let n=0;n<NX*NY;n++){
+    const x=n%NX,y=n/NX|0;
+    if(x<NX-1){links.add(key(n,n+1));if(y>0&&y<NY-1)edges.push([n,n+1])}
+    if(y<NY-1){links.add(key(n,n+NX));if(x>0&&x<NX-1)edges.push([n,n+NX])}
+  }
+  const near=n=>[...links].map(k=>k.split(':').map(Number)).filter(e=>e.includes(n)).map(e=>e[0]===n?e[1]:e[0]);
+  const connected=()=>{const seen=new Set([0]),q=[0];for(const n of q)for(const m of near(n))if(!seen.has(m)){seen.add(m);q.push(m)}return seen.size===NX*NY};
+  for(let i=edges.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[edges[i],edges[j]]=[edges[j],edges[i]]}
+  const home=(START[1]-1)/G*NX+(START[0]-1)/G; // keep the roads at the start line
+  let toRemove=Math.round(edges.length*.4);
+  for(const [a,b] of edges){
+    if(!toRemove)break;
+    if(a===home||b===home||near(a).length<3||near(b).length<3)continue; // never creates a dead end
+    links.delete(key(a,b));
+    if(connected())toRemove--;else links.add(key(a,b));
+  }
+  map=Array.from({length:ROWS},()=>Array(COLS).fill(1));
+  for(const k of links){
+    const [a,b]=k.split(':').map(Number),dx=b-a===1?1:0;
+    for(let i=0;i<=G;i++)map[(a/NX|0)*G+1+(dx?0:i)][(a%NX)*G+1+(dx?i:0)]=0;
+  }
+  return r;
+}
+function bfs(sx,sy,blocked){
+  const d=new Int16Array(COLS*ROWS).fill(-1), q=[[sx,sy]]; d[sy*COLS+sx]=0;
+  for(let i=0;i<q.length;i++){
+    const [x,y]=q[i];
+    for(const [dx,dy] of DIRS){
+      const a=x+dx,b=y+dy,k=b*COLS+a;
+      if(open(a,b)&&d[k]<0&&!(blocked&&blocked.has(k))){d[k]=d[y*COLS+x]+1;q.push([a,b])}
+    }
+  }
+  return d;
+}
+
+/* ---------- audio (synthesised) ---------- */
+let ac=null, muted=false, engine=null, engineGain=null;
+function audioInit(){
+  if(ac){if(ac.state==='suspended')ac.resume();return}
+  const C=window.AudioContext||window.webkitAudioContext; if(!C)return;
+  ac=new C(); engine=ac.createOscillator(); engineGain=ac.createGain();
+  engine.type='square'; engine.frequency.value=55; engineGain.gain.value=0;
+  engine.connect(engineGain).connect(ac.destination); engine.start();
+}
+function tone(f,dur,delay=0,type='square',end=f){
+  if(!ac||muted)return;
+  const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+delay;
+  o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+dur);
+  v.gain.setValueAtTime(.08,t);v.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(v).connect(ac.destination);o.start(t);o.stop(t+dur);
+}
+function noise(dur){
+  if(!ac||muted)return;
+  const b=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+  const s=ac.createBufferSource(),v=ac.createGain();v.gain.value=.1;s.buffer=b;s.connect(v).connect(ac.destination);s.start();
+}
+const jingle=(notes,step=.1)=>notes.forEach((f,i)=>tone(f,step*1.2,i*step));
+
+/* ---------- state ---------- */
+let state='title', timer=0, round=1, score=0, lives=3, hi=0, nextLife=20000, paused=false;
+let player, enemies=[], flags=[], rocks=[], smokes=[], popups=[], fuel=100, combo=0, doubled=false, smokeCool=0, newHi=false, frame=0;
+try{hi=+localStorage.getItem('flagrush.hi')||0}catch(e){}
+
+const START=[17,21];
+const SPAWNS=[[1,1],[33,1],[17,1],[1,13],[33,13],[1,29],[33,29]];
+const car=(x,y,dir)=>({tx:x,ty:y,dir,p:0,moving:false,stun:0});
+const pos=c=>[(c.tx+(c.moving?DIRS[c.dir][0]*c.p:0))*T+8,(c.ty+(c.moving?DIRS[c.dir][1]*c.p:0))*T+8];
+
+function setupRound(){
+  const r=makeMaze(round);
+  const from=bfs(...START), cells=[];
+  for(let y=1;y<ROWS;y++)for(let x=1;x<COLS;x++)if(open(x,y)&&from[y*COLS+x]>6)cells.push([x,y]);
+  for(let i=cells.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[cells[i],cells[j]]=[cells[j],cells[i]]}
+  flags=[];
+  for(const [x,y] of cells){
+    if(flags.length===10)break;
+    if(flags.every(f=>Math.abs(f.x-x)+Math.abs(f.y-y)>5))flags.push({x,y,type:flags.length===0?'S':flags.length===1?'L':''});
+  }
+  // a rock is kept only if every flag and enemy spawn stays reachable
+  rocks=[];const blocked=new Set(), want=Math.min(3+round,10);
+  for(const [x,y] of cells){
+    if(rocks.length===want)break;
+    if(from[y*COLS+x]<10||flags.some(f=>f.x===x&&f.y===y)||SPAWNS.some(s=>s[0]===x&&s[1]===y))continue;
+    const k=y*COLS+x;blocked.add(k);
+    const d=bfs(...START,blocked);
+    if(flags.every(f=>d[f.y*COLS+f.x]>=0)&&SPAWNS.every(s=>d[s[1]*COLS+s[0]]>=0))rocks.push({x,y});
+    else blocked.delete(k);
+  }
+  fuel=100;resetCars();
+}
+function resetCars(){
+  player=car(...START,3);player.want=3;
+  const n=Math.min(2+round,7);
+  enemies=SPAWNS.slice(0,n).map(([x,y])=>car(x,y,exits(x,y)[0]));
+  smokes=[];popups=[];combo=0;doubled=false;smokeCool=0;
+  state='ready';timer=150;
+  jingle([392,523,659,784]);
+}
+function newGame(){round=1;score=0;lives=3;nextLife=20000;newHi=false;setupRound()}
+function addScore(n){
+  score+=n;
+  if(score>=nextLife){lives++;nextLife+=20000;jingle([660,880,1100],.08)}
+  if(score>hi){hi=score;newHi=true;try{localStorage.setItem('flagrush.hi',hi)}catch(e){}}
+}
+function die(){buzz(220);state='dying';timer=100;noise(.6);tone(400,.9,0,'sawtooth',50)}
+
+/* ---------- movement ---------- */
+function step(c,speed,choose){
+  // reversing is allowed mid-corridor for the player
+  if(c===player&&c.moving&&c.want===(c.dir+2)%4){c.tx+=DIRS[c.dir][0];c.ty+=DIRS[c.dir][1];c.p=1-c.p;c.dir=c.want}
+  let left=speed/T;
+  while(left>0){
+    if(!c.moving){const d=choose(c);if(d===null)return;c.dir=d;c.moving=true;c.p=0}
+    const m=Math.min(left,1-c.p);c.p+=m;left-=m;
+    if(c.p>=1-1e-9){c.tx+=DIRS[c.dir][0];c.ty+=DIRS[c.dir][1];c.p=0;c.moving=false}
+  }
+}
+function playerChoose(c){
+  const e=exits(c.tx,c.ty);
+  if(e.includes(c.want))return c.want;
+  if(e.includes(c.dir))return c.dir;
+  // at a corner with no input, follow the road, turning right first
+  return [1,3,2].map(o=>(c.dir+o)%4).find(d=>e.includes(d));
+}
+function enemyChoose(c,i){
+  let e=exits(c.tx,c.ty);
+  const fwd=e.filter(d=>d!==(c.dir+2)%4);if(fwd.length)e=fwd;
+  if(Math.random()<Math.max(.08,.35-round*.04))return e[Math.floor(Math.random()*e.length)];
+  // some cars aim ahead of the player so the pack does not bunch up
+  let gx=player.tx,gy=player.ty;
+  if(i%3){for(let n=0;n<i%3*2;n++){const a=gx+DIRS[player.dir][0],b=gy+DIRS[player.dir][1];if(!open(a,b))break;gx=a;gy=b}}
+  const d=bfs(gx,gy),cost=k=>{const v=d[(c.ty+DIRS[k][1])*COLS+c.tx+DIRS[k][0]];return v<0?999:v};
+  return e.reduce((a,b)=>cost(b)<cost(a)?b:a);
+}
+
+/* ---------- update ---------- */
+const near=(a,b,r)=>Math.abs(a[0]-b[0])<r&&Math.abs(a[1]-b[1])<r;
+const centre=o=>[o.x*T+8,o.y*T+8];
+function update(){
+  frame++;
+  if(engineGain)engineGain.gain.value=(state==='play'&&!muted&&!paused)?.015:0;
+  if(paused)return;
+  if(state==='ready'){if(--timer<=0)state='play';return}
+  if(state==='dying'){
+    if(--timer<=0){if(--lives>0)resetCars();else{state='over';timer=90}}
+    return;
+  }
+  if(state==='clear'){if(--timer<=0){round++;setupRound()}return}
+  if(state==='over'){if(timer>0)timer--;return}
+  if(state!=='play')return;
+
+  fuel=Math.max(0,fuel-100/(75*60));            // 75 seconds on a full tank
+  const base=Math.min(1.15+round*.05,1.5);
+  const pSpeed=fuel>0?1.45:.45;
+  if(engine)engine.frequency.value=fuel>0?55+round*3+(frame%8<4?4:0):35;
+  step(player,pSpeed,playerChoose);
+
+  if(smokeCool>0)smokeCool--;
+  if(keys.smoke&&smokeCool===0&&fuel>=4){
+    const [x,y]=pos(player),[dx,dy]=DIRS[player.dir];
+    smokes.push({x:x-dx*10,y:y-dy*10,life:180});fuel-=4;smokeCool=20;noise(.25);
+  }
+  smokes=smokes.filter(s=>--s.life>0);
+
+  const pp=pos(player);
+  enemies.forEach((e,i)=>{
+    if(e.stun>0){e.stun--;return}
+    if(e.safe>0)e.safe--;
+    step(e,Math.min(base,pSpeed>1?base:1.1),c=>enemyChoose(c,i));
+    const ep=pos(e);
+    const s=smokes.find(s=>near(ep,[s.x,s.y],10));
+    if(s){e.stun=120;s.life=1;addScore(100);popups.push({x:ep[0],y:ep[1],t:'100',life:50});tone(200,.2,0,'triangle',80)}
+    else if(!(e.safe>0)&&rocks.some(r=>near(ep,centre(r),10))){e.stun=90;e.safe=40;e.dir=(e.dir+2)%4;
+      if(e.moving){e.tx-=DIRS[e.dir][0];e.ty-=DIRS[e.dir][1];e.p=1-e.p}}
+  });
+
+  for(const f of flags.filter(f=>near(pp,centre(f),9))){
+    flags.splice(flags.indexOf(f),1);combo++;
+    if(f.type==='S')doubled=true;
+    const pts=combo*100*(doubled?2:1);
+    addScore(pts);popups.push({x:pp[0],y:pp[1],t:String(pts),life:60});
+    if(f.type==='L'){const b=Math.round(fuel)*10;addScore(b);popups.push({x:pp[0],y:pp[1]-10,t:'LUCKY '+b,life:80})}
+    jingle([520+combo*50,780+combo*50],.07);buzz(15);
+  }
+  popups=popups.filter(p=>--p.life>0);
+
+  if(!flags.length){const b=Math.round(fuel)*20;addScore(b);state='clear';timer=200;popups=[{bonus:b}];jingle([523,659,784,1047,784,1047],.12)}
+  else if(rocks.some(r=>near(pp,centre(r),10))||enemies.some(e=>e.stun===0&&near(pp,pos(e),11)))die();
+}
+
+/* ---------- drawing: built-in 3x5 pixel font ---------- */
+const FONT={A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755',I:'72227',J:'11152',K:'55655',L:'44447',M:'57755',N:'65555',O:'25552',P:'65644',Q:'25563',R:'65655',S:'34216',T:'72222',U:'55557',V:'55552',W:'55775',X:'55255',Y:'55222',Z:'71247',0:'75557',1:'26227',2:'61247',3:'61216',4:'55711',5:'74616',6:'34757',7:'71222',8:'75757',9:'75716','-':'00700',':':'02020','/':'11244','+':'02720'};
+function text(s,x,y,col='#fff',sc=1,align='left'){
+  s=String(s);const w=s.length*4*sc-sc;
+  if(align==='center')x-=w/2;else if(align==='right')x-=w;
+  x=Math.round(x);g.fillStyle=col;
+  for(const ch of s){
+    const rows=FONT[ch];
+    if(rows)for(let r=0;r<5;r++)for(let b=0;b<3;b++)if(+rows[r]&(4>>b))g.fillRect(x+b*sc,y+r*sc,sc,sc);
+    x+=4*sc;
+  }
+}
+const CAR=['................','......1111......','..22.111111.22..','..22.113311.22..','..222113311222..','..22.133331.22..','.....133331.....','.....113311.....','.....111111.....','..22.144441.22..','..222114411222..','..22.111111.22..','..22.111111.22..','.....133331.....','......1111......','................'];
+function sprite(body){
+  const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d'),pal={1:body,2:'#bbb',3:'#fff',4:'#123'};
+  CAR.forEach((row,j)=>[...row].forEach((ch,i)=>{if(pal[ch]){x.fillStyle=pal[ch];x.fillRect(i,j,1,1)}}));
+  return c;
+}
+const BLUE=sprite('#2a6bff'), RED=sprite('#e3262f');
+function drawCar(img,c,spin){
+  const [x,y]=pos(c);g.save();g.translate(Math.round(x),Math.round(y));
+  g.rotate((spin??c.dir*Math.PI/2));g.drawImage(img,-8,-8);g.restore();
+}
+function drawWorld(){
+  const [px,py]=pos(player);
+  const cx=Math.round(Math.max(0,Math.min(COLS*T-VW,px-VW/2))),cy=Math.round(Math.max(0,Math.min(ROWS*T-VH,py-VH/2)));
+  g.save();g.beginPath();g.rect(VX,VY,VW,VH);g.clip();g.translate(VX-cx,VY-cy);
+  g.fillStyle='#b98a4a';g.fillRect(cx,cy,VW,VH);
+  for(let y=Math.max(0,(cy/T|0));y<Math.min(ROWS,(cy+VH)/T+1);y++)for(let x=Math.max(0,(cx/T|0));x<Math.min(COLS,(cx+VW)/T+1);x++)if(map[y][x]){
+    g.fillStyle='#17603a';g.fillRect(x*T,y*T,T,T);
+    if((x+y)%2===0){g.fillStyle='#1f7046';g.fillRect(x*T+6,y*T+6,4,4)}
+    g.fillStyle='#39d0d8';
+    if(open(x,y-1))g.fillRect(x*T,y*T,T,1);if(open(x,y+1))g.fillRect(x*T,y*T+15,T,1);
+    if(open(x-1,y))g.fillRect(x*T,y*T,1,T);if(open(x+1,y))g.fillRect(x*T+15,y*T,1,T);
+  }
+  for(const f of flags){const x=f.x*T,y=f.y*T;
+    g.fillStyle='#222';g.fillRect(x+3,y+2,1,12);g.fillStyle='#ffe02e';g.fillRect(x+4,y+2,10,8);
+    if(f.type)text(f.type,x+7,y+3,f.type==='S'?'#d00':'#04c');}
+  for(const r of rocks){const x=r.x*T,y=r.y*T;
+    g.fillStyle='#555';g.fillRect(x+2,y+6,12,8);g.fillRect(x+4,y+3,8,3);g.fillStyle='#999';g.fillRect(x+5,y+4,4,3)}
+  for(const s of smokes){g.fillStyle=s.life<40?'rgba(220,220,220,.4)':'rgba(230,230,230,.85)';
+    for(const [a,b] of [[-4,-2],[3,-3],[0,3],[0,-1]]){g.beginPath();g.arc(s.x+a,s.y+b,4,0,7);g.fill()}}
+  enemies.forEach(e=>drawCar(RED,e,e.stun?frame*.3:undefined));
+  if(state!=='dying'||timer%12<6)drawCar(BLUE,player,state==='dying'?timer*.4:undefined);
+  for(const p of popups)if(p.t)text(p.t,p.x,p.y-(60-p.life)/4,'#fff',1,'center');
+  g.restore();
+}
+function fuelBar(x,y,w){
+  g.fillStyle='#333';g.fillRect(x,y,w,6);
+  g.fillStyle=fuel>25?'#fc0':(frame%30<15?'#f22':'#800');g.fillRect(x,y,w*fuel/100,6);
+}
+function drawHUD(){
+  g.fillStyle='#000';
+  let ox,oy;
+  if(portrait){
+    ox=150;oy=2;g.fillRect(0,0,CW,VY);
+    text('HI',4,4,'#f55');text(hi,142,4,'#fff',1,'right');
+    text('SCORE',4,15,'#f55');text(score,142,15,'#fff',1,'right');
+    text('FUEL',4,27,'#ff0');fuelBar(4,35,134);
+    text('ROUND '+round+'  LIVES '+lives,4,47);
+    text('FLAGS '+flags.length,4,57);if(doubled)text('X2',60,57,'#ff0');
+  }else{
+    ox=217;oy=62;g.fillRect(VW,0,CW-VW,CH);
+    text('HI',219,4,'#f55');text(hi,285,11,'#fff',1,'right');
+    text('SCORE',219,21,'#f55');text(score,285,28,'#fff',1,'right');
+    text('FUEL',219,40,'#ff0');fuelBar(219,48,66);
+    text('ROUND '+round,219,128);text('LIVES '+lives,219,138);text('FLAGS '+flags.length,219,148);
+    if(doubled)text('X2',219,158,'#ff0');
+    if(!touch){text('SPACE:',219,186,'#888');text('SMOKE',219,194,'#888');text('P PAUSE',219,204,'#888');text('M MUTE',219,212,'#888')}
+  }
+  g.fillStyle='#003a8c';g.fillRect(ox,oy,70,62);
+  const dot=(x,y,c)=>{g.fillStyle=c;g.fillRect(ox+x*2,oy+y*2,2,2)};
+  flags.forEach(f=>{if(f.type===''||frame%30<20)dot(f.x,f.y,'#ff0')});
+  enemies.forEach(e=>dot(e.tx,e.ty,'#f22'));
+  if(frame%20<14)dot(player.tx,player.ty,'#fff');
+}
+function banner(lines){
+  const h=lines.length*14+8,mx=VX+VW/2,y=Math.round(VY+VH/2-h/2);
+  g.fillStyle='rgba(0,0,0,.85)';g.fillRect(mx-84,y,168,h);
+  lines.forEach(([s,c],i)=>text(s,mx,y+8+i*14,c,2,'center'));
+}
+function draw(){
+  g.imageSmoothingEnabled=false;
+  g.fillStyle='#000';g.fillRect(0,0,CW,CH);
+  if(state==='title'){
+    const cx=CW/2,dy=(CH-224)/2|0;
+    text('FLAG RUSH',cx,30+dy,'#ffe02e',5,'center');
+    g.drawImage(BLUE,cx-44,72+dy,32,32);g.drawImage(RED,cx+12,72+dy,32,32);
+    text('GRAB ALL 10 FLAGS',cx,120+dy,'#fff',2,'center');
+    if(touch){text('SWIPE ANYWHERE TO STEER',cx,142+dy,'#39d0d8',1,'center');text('HOLD SMOKE TO STUN CARS',cx,152+dy,'#39d0d8',1,'center')}
+    else{text('ARROWS OR WASD TO DRIVE',cx,142+dy,'#39d0d8',1,'center');text('SPACE OR Z FOR SMOKE',cx,152+dy,'#39d0d8',1,'center')}
+    text('S FLAG DOUBLES  L FLAG PAYS FUEL BONUS',cx,162+dy,'#39d0d8',1,'center');
+    text('HI SCORE '+hi,cx,178+dy,'#f55',1,'center');
+    if(Math.floor(performance.now()/500)%2)text(touch?'TAP TO START':'PRESS ENTER',cx,196+dy,'#fff',2,'center');
+    return;
+  }
+  drawWorld();drawHUD();
+  if(paused)banner(touch?[['PAUSED','#fff'],['TAP TO RESUME','#39d0d8']]:[['PAUSED','#fff']]);
+  else if(state==='ready')banner([['ROUND '+round,'#ffe02e'],['GET READY','#fff']]);
+  else if(state==='clear')banner([['ROUND CLEAR','#ffe02e'],['FUEL BONUS '+(popups[0]?.bonus??0),'#fff']]);
+  else if(state==='over')banner([['GAME OVER','#f55'],[newHi?'NEW HI SCORE':'SCORE '+score,'#fff'],[touch?'TAP TO PLAY':'PRESS ENTER','#39d0d8']]);
+}
+
+/* ---------- input ---------- */
+const keys={smoke:false};
+const KEYDIR={ArrowUp:0,KeyW:0,ArrowRight:1,KeyD:1,ArrowDown:2,KeyS:2,ArrowLeft:3,KeyA:3};
+addEventListener('keydown',e=>{
+  if(e.code in KEYDIR||e.code==='Space'||e.code==='Enter')e.preventDefault();
+  audioInit();
+  if(e.code in KEYDIR&&player)player.want=KEYDIR[e.code];
+  if(e.code==='Space'||e.code==='KeyZ')keys.smoke=true;
+  if(e.code==='Enter'&&!e.repeat&&(state==='title'||(state==='over'&&timer===0)))newGame();
+  if(e.code==='KeyP'&&!e.repeat&&state!=='title'&&state!=='over')paused=!paused;
+  if(e.code==='KeyM'&&!e.repeat)muted=!muted;
+});
+addEventListener('keyup',e=>{if(e.code==='Space'||e.code==='KeyZ')keys.smoke=false});
+const pause=()=>{if(state==='play'||state==='ready'){paused=true;keys.smoke=false;if(engineGain)engineGain.gain.value=0}};
+addEventListener('blur',pause);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+
+/* touch: swipe anywhere to steer (turns chain without lifting the finger), tap to start/resume */
+const ptrs=new Map(), SWIPE=16;
+const inPad=e=>e.target.closest&&e.target.closest('#pad');
+function tap(){
+  if(state==='title'||(state==='over'&&timer===0))newGame();
+  else if(paused)paused=false;
+}
+addEventListener('pointerdown',e=>{
+  if(e.pointerType==='touch'&&!touch){touch=true;layout()}
+  if(inPad(e))return;
+  audioInit();
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false});
+});
+addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<SWIPE)return;
+  p.moved=true;
+  if(player&&state!=='title')player.want=Math.abs(dx)>Math.abs(dy)?(dx>0?1:3):(dy>0?2:0);
+  p.x=e.clientX;p.y=e.clientY;
+});
+function endPtr(e){
+  const p=ptrs.get(e.pointerId);ptrs.delete(e.pointerId);
+  if(!p||e.type==='pointercancel')return;
+  audioInit();
+  if(!p.moved&&Math.hypot(e.clientX-p.sx,e.clientY-p.sy)<12)tap();
+}
+addEventListener('pointerup',endPtr);addEventListener('pointercancel',endPtr);
+addEventListener('contextmenu',e=>e.preventDefault());
+
+/* on-screen buttons */
+const bS=document.getElementById('bS'),bP=document.getElementById('bP'),bM=document.getElementById('bM');
+const smokeOff=()=>{keys.smoke=false;bS.classList.remove('on')};
+bS.addEventListener('pointerdown',e=>{e.preventDefault();audioInit();keys.smoke=true;bS.classList.add('on');try{bS.setPointerCapture(e.pointerId)}catch(_){}});
+['pointerup','pointercancel','lostpointercapture'].forEach(t=>bS.addEventListener(t,smokeOff));
+bP.addEventListener('click',()=>{audioInit();if(state!=='title'&&state!=='over')paused=!paused});
+bM.addEventListener('click',()=>{audioInit();muted=!muted;bM.textContent=muted?'MUTED':'SOUND'});
+bM.textContent='SOUND';
+
+/* fit the canvas to the screen, choosing portrait or landscape layout */
+function layout(){
+  portrait=innerHeight>innerWidth;
+  const padH=touch&&portrait?Math.round(Math.min(160,Math.max(116,innerHeight*.17))):0, room=innerHeight-padH-(touch?10:0);
+  if(portrait){ // tall screens get a taller view of the maze
+    CW=224;CH=Math.max(300,Math.min(440,Math.floor(room/(innerWidth/CW))));VX=0;VY=66;VW=224;VH=CH-VY;
+  }else{CW=288;CH=224;VX=0;VY=0;VW=216;VH=224}
+  if(cv.width!==CW||cv.height!==CH){cv.width=CW;cv.height=CH}
+  document.body.classList.toggle('portrait',portrait);
+  document.body.classList.toggle('touch',touch);
+  let sc=Math.min(innerWidth/CW,room/CH);
+  if(!touch&&sc>1)sc=Math.floor(sc);
+  cv.style.width=Math.floor(CW*sc)+'px';cv.style.height=Math.floor(CH*sc)+'px';
+}
+addEventListener('resize',layout);addEventListener('orientationchange',layout);
+layout();
+
+/* ---------- fixed 60 Hz loop ---------- */
+let last=performance.now(),acc=0;
+function loop(now){
+  acc+=Math.min(now-last,100);last=now;
+  while(acc>=1000/60){update();acc-=1000/60}
+  draw();requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

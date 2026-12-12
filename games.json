@@ -1,0 +1,22 @@
+[
+  {
+    "slug": "flag-rush",
+    "title": "Flag Rush",
+    "description": "Retro maze-driving arcade racer: grab all 10 flags before your fuel runs out while dodging rocks and stunning chasing red cars with smoke screens.",
+    "controls": [
+      "Arrows / WASD (or Swipe): Steer",
+      "Space / Z (or Hold SMOKE): Drop smoke screen",
+      "P: Pause",
+      "M: Mute audio"
+    ],
+    "tags": [
+      "Arcade",
+      "Maze",
+      "Retro",
+      "Mobile-Friendly"
+    ],
+    "preview": "preview.svg",
+    "accent": "#ffe02e",
+    "updated": "2026-12-12"
+  }
+]
