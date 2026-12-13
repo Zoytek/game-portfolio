@@ -1,5 +1,24 @@
 [
   {
+    "slug": "dino-jump",
+    "title": "Dino Jump: Neon Edition",
+    "description": "Cyberpunk endless runner with variable-height jumping, ducking under neon birds, and Shield, Slow-Mo, and Double-Jump power-ups\u2014now with mobile on-screen controls.",
+    "controls": [
+      "Space / \u2191 (or Hold JUMP): Jump",
+      "\u2193 (or Hold DUCK): Duck",
+      "Tap Canvas: Quick Jump"
+    ],
+    "tags": [
+      "Arcade",
+      "Runner",
+      "Neon",
+      "Mobile-Friendly"
+    ],
+    "preview": "preview.svg",
+    "accent": "#00f2ff",
+    "updated": "2026-12-13"
+  },
+  {
     "slug": "suburban-dead",
     "title": "Suburban Dead",
     "description": "3D Three.js suburban zombie survival FPS with A* pathfinding hordes, Acid Spitters, Boss Juggernauts, 4 weapons including a 4.2x scoped sniper rifle, dynamic drops, save/load, and mobile touch support across 4 neighborhoods.",
