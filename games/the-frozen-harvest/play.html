@@ -8,7 +8,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
   html, body {
     width: 100%; height: 100%; overflow: hidden;
-    background: #05060d; color: #e8f7ff;
+    background: #0d0407; color: #fff0f3;
     font-family: 'Segoe UI', system-ui, -apple-system, Roboto, monospace;
     font-size: 16px; line-height: 1.4;
   }
@@ -28,19 +28,19 @@
     display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
   }
   .panel {
-    background: rgba(6, 10, 24, 0.78);
-    border: 1px solid rgba(0, 240, 255, 0.45);
-    box-shadow: 0 0 14px rgba(0, 240, 255, 0.18);
+    background: rgba(22, 6, 12, 0.78);
+    border: 1px solid rgba(255, 42, 77, 0.45);
+    box-shadow: 0 0 14px rgba(255, 42, 77, 0.22);
     padding: 10px 14px; border-radius: 6px;
     backdrop-filter: blur(4px);
   }
   .label {
     font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase;
-    color: #8be9ff; font-weight: 700;
+    color: #ff8fa3; font-weight: 700;
   }
   .val {
     font-size: 20px; font-weight: 800; color: #ffffff;
-    text-shadow: 0 0 8px rgba(0, 240, 255, 0.55);
+    text-shadow: 0 0 8px rgba(255, 42, 77, 0.6);
   }
   .bar-wrap {
     width: 190px; height: 12px; background: rgba(255, 255, 255, 0.12);
@@ -49,7 +49,7 @@
   }
   .bar-fill { height: 100%; width: 100%; transition: width 0.08s linear; }
   #hp-fill { background: linear-gradient(90deg, #ff2a6d, #ff7b54); box-shadow: 0 0 8px #ff2a6d; }
-  #shield-fill { background: linear-gradient(90deg, #00f0ff, #58ff9c); box-shadow: 0 0 8px #00f0ff; }
+  #shield-fill { background: linear-gradient(90deg, #ff2a4d, #ff8552); box-shadow: 0 0 8px #ff2a4d; }
   #store-fill { background: linear-gradient(90deg, #ff9e00, #ffe66d); box-shadow: 0 0 10px #ffaa00; }
   .center-hud { text-align: center; min-width: 240px; }
   .lantern-dots { display: flex; justify-content: center; gap: 8px; margin-top: 6px; }
@@ -65,16 +65,16 @@
     display: flex; gap: 8px; margin-top: 6px; justify-content: flex-end; pointer-events: auto;
   }
   .btn-sm {
-    background: rgba(10, 18, 38, 0.9); color: #e8f7ff;
-    border: 1px solid #00f0ff; border-radius: 4px;
+    background: rgba(34, 10, 18, 0.9); color: #fff0f3;
+    border: 1px solid #ff2a4d; border-radius: 4px;
     padding: 6px 12px; font-size: 15px; font-weight: 700; cursor: pointer;
   }
-  .btn-sm:hover { background: rgba(0, 240, 255, 0.22); }
+  .btn-sm:hover { background: rgba(255, 42, 77, 0.24); }
   #bottom-hud {
     position: fixed; left: 20px; bottom: 18px; pointer-events: none;
     display: flex; flex-direction: column; gap: 6px;
   }
-  #stats-line { font-size: 16px; color: #b8f2ff; font-weight: 600; }
+  #stats-line { font-size: 16px; color: #ffb3c1; font-weight: 600; }
   #curses-line { font-size: 15px; color: #ff77e9; font-weight: 700; max-width: 440px; }
   #toast {
     position: fixed; left: 50%; top: 22%; transform: translateX(-50%);
@@ -89,7 +89,7 @@
     width: 28px; height: 28px; pointer-events: none;
   }
   .ch-line {
-    position: absolute; background: #00f0ff; box-shadow: 0 0 6px #00f0ff;
+    position: absolute; background: #ff2a4d; box-shadow: 0 0 6px #ff2a4d;
     transition: transform 0.06s ease-out, background-color 0.08s;
   }
   .ch-t { width: 2px; height: 8px; left: 13px; top: 0; }
@@ -103,19 +103,19 @@
   .overlay {
     position: fixed; inset: 0; z-index: 20;
     display: flex; align-items: center; justify-content: center;
-    background: rgba(4, 6, 15, 0.76); backdrop-filter: blur(5px);
+    background: rgba(12, 4, 8, 0.78); backdrop-filter: blur(5px);
     padding: 20px;
   }
   .card {
     max-width: 620px; width: 100%;
-    background: rgba(8, 13, 30, 0.94);
-    border: 2px solid #00f0ff; border-radius: 10px;
-    box-shadow: 0 0 32px rgba(0, 240, 255, 0.25);
+    background: rgba(26, 8, 14, 0.94);
+    border: 2px solid #ff2a4d; border-radius: 10px;
+    box-shadow: 0 0 32px rgba(255, 42, 77, 0.3);
     padding: 28px 30px; text-align: center;
   }
   h1 {
     font-size: 36px; letter-spacing: 0.08em; text-transform: uppercase;
-    color: #00f0ff; text-shadow: 0 0 18px rgba(0, 240, 255, 0.75);
+    color: #ff2a4d; text-shadow: 0 0 18px rgba(255, 42, 77, 0.75);
     margin-bottom: 10px;
   }
   h2 {
@@ -123,34 +123,34 @@
     color: #ffbe3b; text-shadow: 0 0 14px rgba(255, 190, 59, 0.65);
     margin-bottom: 12px;
   }
-  .sub { font-size: 17px; color: #d4ecff; margin-bottom: 18px; }
+  .sub { font-size: 17px; color: #ffd6de; margin-bottom: 18px; }
   .keys-grid {
     display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px;
     text-align: left; margin: 16px 0 22px;
-    background: rgba(0, 240, 255, 0.06);
-    border: 1px solid rgba(0, 240, 255, 0.25);
+    background: rgba(255, 42, 77, 0.07);
+    border: 1px solid rgba(255, 42, 77, 0.28);
     border-radius: 6px; padding: 14px; font-size: 16px;
   }
   .key-tag {
     display: inline-block; padding: 2px 8px; border-radius: 4px;
-    background: rgba(0, 240, 255, 0.2); border: 1px solid #00f0ff;
+    background: rgba(255, 42, 77, 0.22); border: 1px solid #ff2a4d;
     color: #ffffff; font-weight: 700; margin-right: 6px;
   }
   .btn-main {
-    background: linear-gradient(90deg, #00d2ff, #00ffaa);
-    color: #04101a; border: none; border-radius: 6px;
+    background: linear-gradient(90deg, #ff2a4d, #ff7b54);
+    color: #160408; border: none; border-radius: 6px;
     padding: 12px 28px; font-size: 18px; font-weight: 800;
     letter-spacing: 0.05em; cursor: pointer; margin: 6px;
-    box-shadow: 0 0 18px rgba(0, 240, 255, 0.45);
+    box-shadow: 0 0 18px rgba(255, 42, 77, 0.45);
   }
   .btn-main:hover { filter: brightness(1.12); }
   .btn-sec {
-    background: transparent; color: #e8f7ff;
-    border: 2px solid #00f0ff; border-radius: 6px;
+    background: transparent; color: #fff0f3;
+    border: 2px solid #ff2a4d; border-radius: 6px;
     padding: 10px 22px; font-size: 17px; font-weight: 700;
     cursor: pointer; margin: 6px;
   }
-  .btn-sec:hover { background: rgba(0, 240, 255, 0.16); }
+  .btn-sec:hover { background: rgba(255, 42, 77, 0.18); }
   .score-summary { font-size: 20px; margin: 14px 0 20px; color: #fff; }
   .new-best { color: #58ff9c; font-weight: 800; margin-left: 8px; }
 
@@ -161,13 +161,13 @@
   body.is-touch.playing #touch-controls { display: block; }
   #touch-move-zone {
     position: fixed; left: 18px; bottom: 22px; width: 136px; height: 136px;
-    border-radius: 50%; border: 2px solid rgba(0, 240, 255, 0.55);
-    background: rgba(0, 240, 255, 0.08); pointer-events: auto; touch-action: none;
+    border-radius: 50%; border: 2px solid rgba(255, 42, 77, 0.55);
+    background: rgba(255, 42, 77, 0.08); pointer-events: auto; touch-action: none;
   }
   #touch-move-knob {
     position: absolute; left: 50%; top: 50%; width: 52px; height: 52px;
     margin-left: -26px; margin-top: -26px; border-radius: 50%;
-    background: rgba(0, 240, 255, 0.55); border: 2px solid #fff;
+    background: rgba(255, 42, 77, 0.55); border: 2px solid #fff;
   }
   #touch-look-zone {
     position: fixed; right: 0; top: 70px; width: 52%; bottom: 130px;
@@ -181,8 +181,8 @@
   }
   #touch-jump-btn {
     position: fixed; right: 126px; bottom: 36px; width: 68px; height: 68px;
-    border-radius: 50%; border: 2px solid #00f0ff;
-    background: rgba(0, 240, 255, 0.2); color: #fff;
+    border-radius: 50%; border: 2px solid #ff2a4d;
+    background: rgba(255, 42, 77, 0.22); color: #fff;
     font-size: 15px; font-weight: 800; pointer-events: auto; touch-action: none;
   }
 </style>
@@ -319,18 +319,18 @@
     FLASH_DECAY: 3.5,
 
     COLORS: {
-      BG: 0x05060d,
-      GRID: 0x0e2a47,
-      DUNE: 0x00e5ff,
-      SPIRE: 0x3b82f6,
+      BG: 0x0d0407,
+      GRID: 0x4a0e1d,
+      DUNE: 0xff2a4d,
+      SPIRE: 0xd91b42,
       LANTERN: 0xffaa2b,
-      SCOUT: 0x00ffaa,
-      ALBATROSS: 0x38bdf8,
+      SCOUT: 0xff6b35,
+      ALBATROSS: 0xff2a4d,
       SHRIEKER: 0xff4ecd,
-      TELEGRAPH: 0xff2a6d,
+      TELEGRAPH: 0xff003c,
       BULLET_PLAYER: 0xffe66d,
       BULLET_ENEMY: 0xff2a6d,
-      UPGRADE_RATE: 0x00f0ff,
+      UPGRADE_RATE: 0xff2a4d,
       UPGRADE_SPREAD: 0xffd166,
       UPGRADE_SHIELD: 0x58ff9c,
       CURSE: 0xd946ef
@@ -1053,7 +1053,7 @@
     scene.add(new THREE.Mesh(ringGeo, ringMat));
 
     // Glass desert spires around perimeter
-    const spireMat = new THREE.MeshBasicMaterial({ color: 0x09142b, transparent: true, opacity: 0.72 });
+    const spireMat = new THREE.MeshBasicMaterial({ color: 0x220810, transparent: true, opacity: 0.72 });
     const spireEdgeMat = new THREE.LineBasicMaterial({ color: CONFIG.COLORS.SPIRE });
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2;
@@ -1073,7 +1073,7 @@
 
     // Central shrine base
     const shrineGeo = new THREE.CylinderGeometry(CONFIG.SHRINE_RADIUS, CONFIG.SHRINE_RADIUS + 0.6, 0.7, 6);
-    const shrineMesh = new THREE.Mesh(shrineGeo, new THREE.MeshBasicMaterial({ color: 0x0a152e }));
+    const shrineMesh = new THREE.Mesh(shrineGeo, new THREE.MeshBasicMaterial({ color: 0x260912 }));
     shrineMesh.position.y = 0.35;
     scene.add(shrineMesh);
     const shrineEdges = new THREE.LineSegments(
@@ -1109,8 +1109,8 @@
   (function buildWeapon() {
     const barrelGeo = new THREE.CylinderGeometry(0.045, 0.06, 0.65, 6);
     barrelGeo.rotateX(Math.PI / 2);
-    const fill = new THREE.Mesh(barrelGeo, new THREE.MeshBasicMaterial({ color: 0x0b1630 }));
-    const wire = new THREE.LineSegments(new THREE.EdgesGeometry(barrelGeo), new THREE.LineBasicMaterial({ color: 0x00f0ff }));
+    const fill = new THREE.Mesh(barrelGeo, new THREE.MeshBasicMaterial({ color: 0x280912 }));
+    const wire = new THREE.LineSegments(new THREE.EdgesGeometry(barrelGeo), new THREE.LineBasicMaterial({ color: 0xff2a4d }));
     weaponGroup.add(fill, wire);
 
     const coilGeo = new THREE.TorusGeometry(0.08, 0.015, 6, 12);
@@ -1154,7 +1154,7 @@
     );
     const bodyFill = new THREE.Mesh(
       sharedGeos.body,
-      new THREE.MeshBasicMaterial({ color: 0x091224, transparent: true, opacity: 0.75 })
+      new THREE.MeshBasicMaterial({ color: 0x1f070e, transparent: true, opacity: 0.75 })
     );
     grp.add(bodyFill, bodyWire);
 
