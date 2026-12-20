@@ -1,5 +1,27 @@
 [
   {
+    "slug": "electric-run",
+    "title": "Electric Run",
+    "description": "A fast-paced 3D first-person shooter where you play as a harvester-bot on a comet farm. Clear locked bays of rival crews, battle bosses every 5th room, and race alongside a ghost of your previous run.",
+    "controls": [
+      "WASD / Arrows: Move",
+      "Mouse: Aim",
+      "Click / F: Fire Plasma",
+      "Space / Shift: Electric Dash",
+      "P / Esc: Pause",
+      "M: Mute"
+    ],
+    "tags": [
+      "3D",
+      "FPS",
+      "Roguelite",
+      "Action"
+    ],
+    "preview": "preview.jpg",
+    "accent": "#00f5ff",
+    "updated": "2026-12-20"
+  },
+  {
     "slug": "dino-jump",
     "title": "Dino Jump: Neon Edition",
     "description": "Cyberpunk endless runner with variable-height jumping, ducking under neon birds, and Shield, Slow-Mo, and Double-Jump power-ups\u2014now with mobile on-screen controls.",
@@ -59,28 +81,6 @@
     ],
     "preview": "preview.jpg",
     "accent": "#ff2a4d",
-    "updated": "2026-12-20"
-  },
-  {
-    "slug": "electric-run",
-    "title": "Electric Run",
-    "description": "A fast-paced 3D first-person shooter where you play as a harvester-bot on a comet farm. Clear locked bays of rival crews, battle bosses every 5th room, and race alongside a ghost of your previous run.",
-    "controls": [
-      "WASD / Arrows: Move",
-      "Mouse: Aim",
-      "Click / F: Fire Plasma",
-      "Space / Shift: Electric Dash",
-      "P / Esc: Pause",
-      "M: Mute"
-    ],
-    "tags": [
-      "3D",
-      "FPS",
-      "Roguelite",
-      "Action"
-    ],
-    "preview": "preview.svg",
-    "accent": "#00f5ff",
     "updated": "2026-12-20"
   },
   {
