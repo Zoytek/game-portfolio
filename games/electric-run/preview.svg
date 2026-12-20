@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="100%" stop-color="#17233d"/>
+    </linearGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M 48 0 L 0 0 0 48" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/>
+  <rect width="1200" height="675" fill="url(#grid)"/>
+  <circle cx="600" cy="310" r="240" fill="#00f5ff" opacity="0.12"/>
+  <rect x="64" y="64" width="1072" height="547" rx="28" fill="none" stroke="#00f5ff" stroke-opacity="0.45" stroke-width="3"/>
+  <text x="600" y="315" text-anchor="middle" fill="#ffffff" font-family="ui-monospace,Consolas,monospace" font-size="68" font-weight="800" letter-spacing="4">ELECTRIC RUN</text>
+  <text x="600" y="385" text-anchor="middle" fill="#b4c2dc" font-family="system-ui,sans-serif" font-size="26">A fast-paced 3D first-person shooter where you play as a harvester-bot o...</text>
+</svg>
