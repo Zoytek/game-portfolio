@@ -1,5 +1,27 @@
 [
   {
+    "slug": "the-frozen-harvest",
+    "title": "The Frozen Harvest",
+    "description": "You are a beekeeper in a desert of glass. Protect the central store of paper lanterns across 10 waves of giant gulls, collecting upgrades and cursed relics along the way.",
+    "controls": [
+      "WASD / Arrows: Move",
+      "Mouse / Q, E: Aim",
+      "Click / Space: Fire",
+      "Shift: Jump",
+      "P / Esc: Pause",
+      "M: Mute Audio"
+    ],
+    "tags": [
+      "3D FPS",
+      "Action",
+      "Survival",
+      "Three.js"
+    ],
+    "preview": "preview.svg",
+    "accent": "#00f0ff",
+    "updated": "2026-12-20"
+  },
+  {
     "slug": "electric-run",
     "title": "Electric Run",
     "description": "A fast-paced 3D first-person shooter where you play as a harvester-bot on a comet farm. Clear locked bays of rival crews, battle bosses every 5th room, and race alongside a ghost of your previous run.",
