@@ -1,5 +1,24 @@
 [
   {
+    "slug": "dino-jump",
+    "title": "Dino Jump: Neon Edition",
+    "description": "Cyberpunk endless runner with variable-height jumping, ducking under neon birds, and Shield, Slow-Mo, and Double-Jump power-ups\u2014now with mobile on-screen controls.",
+    "controls": [
+      "Space / \u2191 (or Hold JUMP): Jump",
+      "\u2193 (or Hold DUCK): Duck",
+      "Tap Canvas: Quick Jump"
+    ],
+    "tags": [
+      "Arcade",
+      "Runner",
+      "Neon",
+      "Mobile-Friendly"
+    ],
+    "preview": "preview.jpg",
+    "accent": "#00f2ff",
+    "updated": "2026-12-20"
+  },
+  {
     "slug": "vault-of-glass",
     "title": "Vault of Glass",
     "description": "Race across an icy dusk salt flat as a rookie floor trader, diving tight hairpins with a 3-second rewind charm while managing sleepwalkers, public opinion, and civic promises coming due during a housing squeeze.",
@@ -113,25 +132,6 @@
     "preview": "preview.svg",
     "accent": "#4be1ff",
     "updated": "2026-12-20"
-  },
-  {
-    "slug": "dino-jump",
-    "title": "Dino Jump: Neon Edition",
-    "description": "Cyberpunk endless runner with variable-height jumping, ducking under neon birds, and Shield, Slow-Mo, and Double-Jump power-ups\u2014now with mobile on-screen controls.",
-    "controls": [
-      "Space / \u2191 (or Hold JUMP): Jump",
-      "\u2193 (or Hold DUCK): Duck",
-      "Tap Canvas: Quick Jump"
-    ],
-    "tags": [
-      "Arcade",
-      "Runner",
-      "Neon",
-      "Mobile-Friendly"
-    ],
-    "preview": "preview.svg",
-    "accent": "#00f2ff",
-    "updated": "2026-12-13"
   },
   {
     "slug": "sky-racer",
