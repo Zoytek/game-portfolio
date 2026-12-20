@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Vault of Glass</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden; background: #0c0814; color: #fff6e8;
+    font-family: "Courier New", Consolas, monospace; touch-action: none;
+  }
+  #stage {
+    position: relative; width: 100vw; height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, #231636 0%, #0c0814 75%);
+  }
+  #gameCanvas {
+    display: block; max-width: 100vw; max-height: 100vh;
+    width: min(100vw, calc(100vh * 16 / 9)); height: min(100vh, calc(100vw * 9 / 16));
+    image-rendering: -moz-crisp-edges; image-rendering: crisp-edges; image-rendering: pixelated;
+    box-shadow: 0 0 36px rgba(0, 0, 0, 0.85), 0 0 2px #5c4478; background: #161024;
+  }
+  #touchControls {
+    display: none; position: fixed; inset: 0; pointer-events: none; z-index: 10;
+    justify-content: space-between; align-items: flex-end; padding: 14px 18px 18px;
+  }
+  #touchTopBar {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    display: none; gap: 10px; z-index: 11; pointer-events: none;
+  }
+  @media (hover: none) and (pointer: coarse) { #touchControls, #touchTopBar { display: flex; } }
+  body.touch-active #touchControls, body.touch-active #touchTopBar { display: flex; }
+  .touch-cluster { display: flex; gap: 10px; align-items: flex-end; pointer-events: none; }
+  .touch-col { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+  .touch-row { display: flex; gap: 10px; }
+  .t-btn {
+    pointer-events: auto; min-width: 66px; height: 60px; padding: 0 12px;
+    background: rgba(16, 11, 28, 0.78); border: 2px solid #8c76b0; border-radius: 6px;
+    color: #fff6e8; font: bold 16px/1 "Courier New", monospace;
+    display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 0 rgba(0, 0, 0, 0.6);
+  }
+  .t-btn.active { background: rgba(110, 247, 255, 0.32); border-color: #6ef7ff; transform: translateY(2px); }
+  .t-btn.charm { border-color: #6ef7ff; color: #6ef7ff; min-width: 86px; }
+  .t-btn.promise { border-color: #52f296; color: #52f296; min-width: 86px; }
+  .t-btn.gas { border-color: #ffd166; color: #ffd166; min-width: 78px; height: 68px; }
+  .t-btn.steer { width: 72px; height: 68px; font-size: 22px; }
+  .t-mini {
+    pointer-events: auto; height: 36px; padding: 0 12px; background: rgba(16, 11, 28, 0.85);
+    border: 2px solid #8c76b0; border-radius: 4px; color: #fff6e8; font: bold 16px/32px "Courier New", monospace;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gameCanvas" width="960" height="540"></canvas>
+  <div id="touchTopBar">
+    <button class="t-mini" data-action="pause" type="button">PAUSE</button>
+    <button class="t-mini" data-action="mute" type="button">MUTE</button>
+  </div>
+  <div id="touchControls">
+    <div class="touch-cluster">
+      <button class="t-btn steer" data-key="left" type="button">&lt;</button>
+      <button class="t-btn steer" data-key="right" type="button">&gt;</button>
+    </div>
+    <div class="touch-cluster">
+      <div class="touch-col">
+        <div class="touch-row">
+          <button class="t-btn promise" data-action="promise" type="button">PROMISE</button>
+          <button class="t-btn charm" data-action="rewind" type="button">REWIND</button>
+        </div>
+        <div class="touch-row">
+          <button class="t-btn" data-key="down" type="button">BRAKE</button>
+          <button class="t-btn gas" data-key="up" type="button">GAS</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  const CONFIG = Object.freeze({
+    DISPLAY_W: 960, DISPLAY_H: 540, PIXEL_W: 320, PIXEL_H: 180, PIXEL_SCALE: 3,
+    WORLD_W: 2000, WORLD_H: 1400, FIXED_DT: 1 / 60, MAX_FRAME_DT: 0.05,
+    STORAGE_KEY: 'vaultOfGlass_highScore_v1',
+    TRACK_SAMPLES: 360, TRACK_HALF_W: 38, CURB_HALF_W: 45, GATE_RADIUS: 54,
+    START_X: 935, START_Y: 1150, START_ANGLE: Math.PI,
+    CAR_RADIUS: 9, CAR_ACCEL: 255, CAR_BRAKE: 220, CAR_REVERSE_ACCEL: 125,
+    CAR_MAX_SPEED: 248, CAR_MAX_REVERSE: 82, STEER_RATE: 3.15, STEER_LERP: 11.0,
+    ICE_FORWARD_DRAG: 0.52, ICE_LATERAL_GRIP: 3.9, CURB_FORWARD_DRAG: 1.05, CURB_LATERAL_GRIP: 5.2,
+    SALT_FORWARD_DRAG: 2.65, SALT_LATERAL_GRIP: 6.4,
+    DRIFT_SPEED_MIN: 105, DRIFT_SLIP_MIN: 42, DRIFT_SCORE_RATE: 55, DRIFT_OPINION_RATE: 2.6, SALT_OPINION_DRAIN: 1.4,
+    CAM_LOOKAHEAD: 36, CAM_LERP: 7.5, ZOOM_MAX: 1.0, ZOOM_MIN: 0.84, ZOOM_LERP: 4.5,
+    INITIAL_TIME: 18.0, MAX_TIME_CAP: 35.0, BASE_GATE_BONUS: 4.6, MIN_GATE_BONUS: 2.35, GATE_BONUS_DECAY: 0.065,
+    LAP_TIME_BONUS: 1.5, CROWD_CHEER_TIME_BONUS: 0.55, CROWD_UNREST_TIME_PENALTY: 0.35,
+    GATE_BASE_SCORE: 150, ARBITRAGE_WINDOW: 2.2, ARBITRAGE_SCORE: 140, ARBITRAGE_OPINION: 5,
+    REWIND_FRAMES: 180, REWIND_MIN_FRAMES: 25, REWIND_MIN_EXIT_SPEED: 155, REWIND_PHASE_TIME: 0.65,
+    CHARM_BASE_COOLDOWN: 7.2, CHARM_CHEER_MULT: 1.32, CHARM_UNREST_MULT: 0.72, CHARM_DRIFT_BOOST: 0.22,
+    OPINION_INIT: 66, OPINION_MAX: 100, OPINION_CHEER_MIN: 70, OPINION_SPIN_MIN: 45, OPINION_UNREST_MAX: 30,
+    MAX_PROMISES: 3, PROMISE_COOLDOWN: 2.2, PROMISE_OPINION_GAIN: 17, PROMISE_BOOST_TIME: 1.35, PROMISE_BOOST_SPEED: 42,
+    SQUEEZE_FILL_BASE: 4.4, SQUEEZE_FILL_PER_PROMISE: 1.15, SQUEEZE_FILL_PER_LAP: 0.45,
+    SQUEEZE_DURATION: 11.0, RELIEF_RADIUS: 42, HONOR_SCORE: 360, HONOR_TIME_BONUS: 1.2, HONOR_OPINION_GAIN: 12,
+    SOLVENT_BONUS_SCORE: 220, DEFAULT_OPINION_LOSS: 19, DEFAULT_TIME_LOSS: 1.8,
+    BASE_SLEEPWALKERS: 9, MAX_SLEEPWALKERS: 24, WALKER_RADIUS: 7, WALKER_NEAR_RADIUS: 27,
+    WALKER_SPEED_MIN: 16, WALKER_SPEED_MAX: 32, WALKER_ROAM_SPAN: 68,
+    WALKER_HIT_SLOW: 0.52, WALKER_HIT_TIME_LOSS: 1.15, WALKER_HIT_OPINION_LOSS: 14,
+    WALKER_NEAR_SCORE: 45, WALKER_NEAR_OPINION: 2.2,
+    BARRICADE_RADIUS: 11, BARRICADE_HIT_SLOW: 0.58, CRYSTAL_RADIUS: 11,
+    MAX_PARTICLES: 180, MAX_SKIDS: 220, SHAKE_MAX: 5.0, SHAKE_DECAY: 18.0, FLASH_MAX: 0.30, FLASH_DECAY: 1.9,
+    WAYPOINTS: [
+      { x: 1020, y: 1150 }, { x: 680, y: 1150 }, { x: 380, y: 1080 }, { x: 230, y: 890 },
+      { x: 350, y: 700 },   { x: 180, y: 540 },  { x: 190, y: 330 },  { x: 410, y: 360 },
+      { x: 480, y: 580 },   { x: 680, y: 390 },  { x: 960, y: 240 },  { x: 1260, y: 260 },
+      { x: 1420, y: 470 },  { x: 1660, y: 300 }, { x: 1810, y: 450 }, { x: 1670, y: 650 },
+      { x: 1440, y: 630 },  { x: 1560, y: 880 }, { x: 1760, y: 1060 },{ x: 1460, y: 1170 }
+    ],
+    GATE_WAYPOINT_INDICES: [2, 6, 9, 11, 14, 17, 19, 0],
+    FROST_BRIDGES: [
+      { x: 415, y: 640, r: 58, ax: 350, ay: 700, bx: 480, by: 580 },
+      { x: 1430, y: 550, r: 58, ax: 1420, ay: 470, bx: 1440, by: 630 }
+    ],
+    PLEDGE_SPOTS: [
+      { x: 280, y: 970, label: 'RENT FREEZE' },
+      { x: 1600, y: 1015, label: 'HOUSING BOND' }
+    ]
+  });
+
+  const PROMISE_TITLES = ['RENT FREEZE PLEDGE', 'PUBLIC SHELTER BOND', 'SUBSIDY GUARANTEE'];
+
+  function loadHighScore() {
+    try {
+      const parsed = parseInt(window.localStorage.getItem(CONFIG.STORAGE_KEY), 10);
+      return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+    } catch (err) { return 0; }
+  }
+
+  function saveHighScore(score) {
+    try { window.localStorage.setItem(CONFIG.STORAGE_KEY, String(Math.floor(score))); }
+    catch (err) { /* storage unavailable */ }
+  }
+
+  /* -------------------- Web Audio Synthesizer -------------------- */
+  const audio = { ctx: null, master: null, engineOsc: null, engineGain: null, slideGain: null, muted: false };
+
+  function ensureAudio() {
+    if (audio.ctx) {
+      if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(function () {});
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      const actx = new AC();
+      const master = actx.createGain();
+      master.gain.value = audio.muted ? 0 : 0.32;
+      master.connect(actx.destination);
+
+      const engineOsc = actx.createOscillator(), engineFilter = actx.createBiquadFilter(), engineGain = actx.createGain();
+      engineOsc.type = 'sawtooth'; engineOsc.frequency.value = 58;
+      engineFilter.type = 'lowpass'; engineFilter.frequency.value = 240;
+      engineGain.gain.value = 0;
+      engineOsc.connect(engineFilter); engineFilter.connect(engineGain); engineGain.connect(master);
+      engineOsc.start();
+
+      const noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.5;
+      const noiseSrc = actx.createBufferSource(), slideFilter = actx.createBiquadFilter(), slideGain = actx.createGain();
+      noiseSrc.buffer = noiseBuf; noiseSrc.loop = true;
+      slideFilter.type = 'bandpass'; slideFilter.frequency.value = 1300; slideFilter.Q.value = 2.2;
+      slideGain.gain.value = 0;
+      noiseSrc.connect(slideFilter); slideFilter.connect(slideGain); slideGain.connect(master);
+      noiseSrc.start();
+
+      audio.ctx = actx; audio.master = master;
+      audio.engineOsc = engineOsc; audio.engineGain = engineGain; audio.slideGain = slideGain;
+    } catch (err) { audio.ctx = null; }
+  }
+
+  function silenceContinuousAudio() {
+    if (!audio.ctx || !audio.engineGain || !audio.slideGain) return;
+    const now = audio.ctx.currentTime;
+    audio.engineGain.gain.cancelScheduledValues(now); audio.engineGain.gain.setValueAtTime(0, now);
+    audio.slideGain.gain.cancelScheduledValues(now); audio.slideGain.gain.setValueAtTime(0, now);
+  }
+
+  function updateEngineAudio(speedRatio, driftRatio, active) {
+    if (!audio.ctx || audio.muted || !active) { silenceContinuousAudio(); return; }
+    const now = audio.ctx.currentTime;
+    const pitch = 52 + Math.min(1.2, Math.max(0, speedRatio)) * 95 + driftRatio * 18;
+    audio.engineOsc.frequency.setTargetAtTime(pitch, now, 0.04);
+    audio.engineGain.gain.setTargetAtTime(0.08 + speedRatio * 0.11, now, 0.04);
+    audio.slideGain.gain.setTargetAtTime(Math.min(0.16, driftRatio * 0.16), now, 0.04);
+  }
+
+  function toggleMute() {
+    audio.muted = !audio.muted;
+    if (audio.ctx && audio.master) audio.master.gain.setValueAtTime(audio.muted ? 0 : 0.32, audio.ctx.currentTime);
+    if (audio.muted) silenceContinuousAudio();
+  }
+
+  function playTone(freq, endFreq, duration, type, vol, delay) {
+    if (!audio.ctx || audio.muted) return;
+    const now = audio.ctx.currentTime + (delay || 0);
+    const osc = audio.ctx.createOscillator(), gain = audio.ctx.createGain();
+    osc.type = type || 'triangle';
+    osc.frequency.setValueAtTime(Math.max(20, freq), now);
+    if (endFreq && endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(vol || 0.2, now + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(gain); gain.connect(audio.master);
+    osc.start(now); osc.stop(now + duration + 0.02);
+  }
+
+  function sfxGate(isLap) { playTone(523, 659, 0.11, 'triangle', 0.24, 0); playTone(659, 988, 0.16, 'triangle', 0.24, 0.07); if (isLap) playTone(988, 1318, 0.24, 'sine', 0.26, 0.14); }
+  function sfxRewind() { playTone(1180, 420, 0.18, 'sine', 0.25, 0); playTone(880, 660, 0.22, 'triangle', 0.22, 0.06); playTone(540, 1040, 0.16, 'sine', 0.18, 0.14); }
+  function sfxPromise() { playTone(392, 523, 0.12, 'square', 0.15, 0); playTone(523, 784, 0.18, 'square', 0.15, 0.09); }
+  function sfxSqueeze() { playTone(740, 740, 0.14, 'triangle', 0.24, 0); playTone(554, 370, 0.28, 'sawtooth', 0.18, 0.14); }
+  function sfxHonor() { playTone(587, 880, 0.14, 'triangle', 0.24, 0); playTone(880, 1174, 0.22, 'sine', 0.24, 0.09); }
+  function sfxHit() { playTone(170, 58, 0.22, 'sawtooth', 0.28, 0); playTone(125, 48, 0.24, 'square', 0.18, 0.03); }
+  function sfxTick() { playTone(880, 820, 0.05, 'sine', 0.14, 0); }
+  function sfxGameOver() { playTone(440, 330, 0.20, 'sawtooth', 0.20, 0); playTone(311, 196, 0.36, 'sawtooth', 0.22, 0.18); }
+
+  /* -------------------- Procedural Pixel Art Assets -------------------- */
+  function makeCanvas(w, h) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false;
+    return { canvas: c, ctx: cx };
+  }
+  function paintRects(c, color, list) {
+    c.fillStyle = color;
+    for (let i = 0; i < list.length; i++) c.fillRect(list[i][0], list[i][1], list[i][2], list[i][3]);
+  }
+
+  function buildSprites() {
+    const sp = {}, car = makeCanvas(20, 12);
+    paintRects(car.ctx, '#140e20', [[2, 0, 4, 2], [13, 0, 4, 2], [2, 10, 4, 2], [13, 10, 4, 2]]);
+    paintRects(car.ctx, '#d94e4e', [[1, 2, 17, 8]]);
+    paintRects(car.ctx, '#f26b5b', [[2, 3, 15, 6]]);
+    paintRects(car.ctx, '#ffd166', [[3, 5, 14, 2]]);
+    paintRects(car.ctx, '#25334a', [[6, 3, 7, 6]]);
+    paintRects(car.ctx, '#8be9fd', [[10, 3, 3, 6]]);
+    paintRects(car.ctx, '#fff5cc', [[17, 2, 2, 2], [17, 8, 2, 2]]);
+    paintRects(car.ctx, '#ff3355', [[0, 2, 1, 2], [0, 8, 1, 2]]);
+    sp.car = car.canvas;
+    const ghost = makeCanvas(20, 12);
+    paintRects(ghost.ctx, 'rgba(110, 247, 255, 0.45)', [[1, 2, 17, 8]]);
+    paintRects(ghost.ctx, '#ffffff', [[10, 3, 3, 6], [3, 5, 13, 2]]);
+    sp.ghost = ghost.canvas;
+    sp.walkers = [0, 1].map(function (f) {
+      const w = makeCanvas(12, 14);
+      paintRects(w.ctx, '#2d243b', [[3, 11 + f, 2, 2], [6, 12 - f, 2, 2]]);
+      paintRects(w.ctx, '#b9c6d8', [[2, 5, 7, 7]]);
+      paintRects(w.ctx, '#dde7f2', [[3, 5, 5, 5]]);
+      paintRects(w.ctx, '#f0c9a8', [[4, 1, 4, 4]]);
+      paintRects(w.ctx, '#7b8799', [[4, 0, 4, 2]]);
+      paintRects(w.ctx, '#ffd166', [[9, 6 + f, 3, 3]]);
+      paintRects(w.ctx, '#fff9d6', [[10, 7 + f, 1, 1]]);
+      return w.canvas;
+    });
+    const cry = makeCanvas(16, 20);
+    paintRects(cry.ctx, '#4e3569', [[3, 9, 10, 10], [5, 4, 6, 15], [7, 1, 3, 18]]);
+    paintRects(cry.ctx, '#9c6ade', [[4, 10, 4, 8], [6, 5, 3, 13]]);
+    paintRects(cry.ctx, '#f4a9c7', [[7, 2, 2, 11], [10, 11, 2, 6]]);
+    sp.crystal = cry.canvas;
+    const bar = makeCanvas(18, 10);
+    paintRects(bar.ctx, '#2a1a28', [[2, 7, 3, 3], [13, 7, 3, 3]]);
+    paintRects(bar.ctx, '#ff4d6d', [[0, 2, 18, 5]]);
+    paintRects(bar.ctx, '#fff3e6', [[3, 2, 3, 5], [9, 2, 3, 5], [15, 2, 2, 5]]);
+    sp.barricade = bar.canvas;
+    const tile = makeCanvas(64, 64);
+    paintRects(tile.ctx, '#271b38', [[0, 0, 64, 64]]);
+    paintRects(tile.ctx, '#2e2042', [[0, 8, 64, 6], [0, 38, 64, 8]]);
+    tile.ctx.fillStyle = '#3a2952';
+    for (let i = 0; i < 64; i += 16) {
+      tile.ctx.fillRect(i, 0, 1, 64); tile.ctx.fillRect(0, i, 64, 1); tile.ctx.fillRect((i + 8) % 64, i, 8, 1);
+    }
+    paintRects(tile.ctx, '#5c4173', [[11, 14, 2, 1], [43, 22, 2, 1], [26, 49, 2, 1], [54, 53, 2, 1]]);
+    paintRects(tile.ctx, '#a8759e', [[19, 30, 1, 1], [49, 11, 1, 1]]);
+    sp.saltTile = tile.canvas;
+    const sqTile = makeCanvas(64, 64);
+    sqTile.ctx.drawImage(tile.canvas, 0, 0);
+    paintRects(sqTile.ctx, 'rgba(130, 30, 52, 0.24)', [[0, 0, 64, 64]]);
+    sp.squeezeTile = sqTile.canvas;
+    return sp;
+  }
+
+  /* -------------------- Spline Track & World Geometry -------------------- */
+  function catmullRom(p0, p1, p2, p3, t) {
+    const t2 = t * t, t3 = t2 * t;
+    return {
+      x: 0.5 * ((2 * p1.x) + (-p0.x + p2.x) * t + (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 + (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
+      y: 0.5 * ((2 * p1.y) + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3)
+    };
+  }
+
+  function nearestTrackSample(samples, x, y) {
+    let bestIdx = 0, bestDistSq = Infinity;
+    const total = samples.length;
+    for (let i = 0; i < total; i += 3) {
+      const dx = x - samples[i].x, dy = y - samples[i].y, d2 = dx * dx + dy * dy;
+      if (d2 < bestDistSq) { bestDistSq = d2; bestIdx = i; }
+    }
+    for (let offset = -3; offset <= 3; offset++) {
+      const idx = (bestIdx + offset + total) % total;
+      const dx = x - samples[idx].x, dy = y - samples[idx].y, d2 = dx * dx + dy * dy;
+      if (d2 < bestDistSq) { bestDistSq = d2; bestIdx = idx; }
+    }
+    return { sample: samples[bestIdx], idx: bestIdx, dist: Math.sqrt(bestDistSq) };
+  }
+
+  function buildTrack() {
+    const pts = CONFIG.WAYPOINTS, n = pts.length, total = CONFIG.TRACK_SAMPLES, samples = [];
+    for (let i = 0; i < total; i++) {
+      const f = (i / total) * n, seg = Math.floor(f) % n;
+      samples.push(catmullRom(pts[(seg - 1 + n) % n], pts[seg], pts[(seg + 1) % n], pts[(seg + 2) % n], f - Math.floor(f)));
+    }
+    for (let i = 0; i < total; i++) {
+      const prev = samples[(i - 1 + total) % total], next = samples[(i + 1) % total];
+      const dx = next.x - prev.x, dy = next.y - prev.y, len = Math.hypot(dx, dy) || 1;
+      samples[i].tx = dx / len; samples[i].ty = dy / len;
+      samples[i].nx = -samples[i].ty; samples[i].ny = samples[i].tx; samples[i].idx = i;
+    }
+    const gates = CONFIG.GATE_WAYPOINT_INDICES.map(function (wpIdx, gateNum) {
+      const sampleIdx = Math.round((wpIdx / n) * total) % total, s = samples[sampleIdx];
+      return { num: gateNum, sampleIdx: sampleIdx, x: s.x, y: s.y, nx: s.nx, ny: s.ny, tx: s.tx, ty: s.ty };
+    });
+    const stands = [{ x: 840, y: 1245 }, { x: 265, y: 245 }, { x: 1120, y: 160 }, { x: 1865, y: 560 }, { x: 1320, y: 1255 }];
+    const crystals = [];
+    let seed = 4219;
+    function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+    for (let attempt = 0; attempt < 240 && crystals.length < 58; attempt++) {
+      const cx = 70 + rand() * (CONFIG.WORLD_W - 140), cy = 70 + rand() * (CONFIG.WORLD_H - 140);
+      if (nearestTrackSample(samples, cx, cy).dist < CONFIG.CURB_HALF_W + 34) continue;
+      let blocked = false;
+      for (let b = 0; b < CONFIG.FROST_BRIDGES.length; b++) {
+        if (Math.hypot(cx - CONFIG.FROST_BRIDGES[b].x, cy - CONFIG.FROST_BRIDGES[b].y) < CONFIG.FROST_BRIDGES[b].r + 28) blocked = true;
+      }
+      if (!blocked) crystals.push({ x: Math.round(cx), y: Math.round(cy) });
+    }
+    return { samples: samples, gates: gates, crystals: crystals, stands: stands };
+  }
+
+  function surfaceAt(trackObj, x, y) {
+    for (let i = 0; i < CONFIG.FROST_BRIDGES.length; i++) {
+      const br = CONFIG.FROST_BRIDGES[i];
+      if (Math.hypot(x - br.x, y - br.y) <= br.r) return { kind: 'ice', dist: 0 };
+    }
+    const info = nearestTrackSample(trackObj.samples, x, y);
+    if (info.dist <= CONFIG.TRACK_HALF_W) return { kind: 'ice', dist: info.dist };
+    if (info.dist <= CONFIG.CURB_HALF_W) return { kind: 'curb', dist: info.dist };
+    return { kind: 'salt', dist: info.dist };
+  }
+
+  /* -------------------- Game State Management -------------------- */
+  const mainCanvas = document.getElementById('gameCanvas');
+  const ctx = mainCanvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+
+  const pixelLayer = makeCanvas(CONFIG.PIXEL_W, CONFIG.PIXEL_H);
+  const bctx = pixelLayer.ctx;
+  const sprites = buildSprites();
+  const track = buildTrack();
+  const saltPattern = bctx.createPattern(sprites.saltTile, 'repeat');
+  const squeezePattern = bctx.createPattern(sprites.squeezeTile, 'repeat');
+  const input = { up: false, down: false, left: false, right: false, rewindQueued: false, promiseQueued: false };
+
+  function makeSleepwalker(sampleIdx, phaseOffset) {
+    const s = track.samples[((sampleIdx % track.samples.length) + track.samples.length) % track.samples.length];
+    return {
+      anchorX: s.x, anchorY: s.y, nx: s.nx, ny: s.ny, x: s.x + s.nx * 24, y: s.y + s.ny * 24,
+      phase: phaseOffset,
+      speed: CONFIG.WALKER_SPEED_MIN + Math.random() * (CONFIG.WALKER_SPEED_MAX - CONFIG.WALKER_SPEED_MIN),
+      span: CONFIG.WALKER_ROAM_SPAN * (0.75 + Math.random() * 0.45), stunTimer: 0, nearCooldown: 0
+    };
+  }
+
+  function createRunState(mode, prevHighScore) {
+    const walkers = [];
+    for (let i = 0; i < CONFIG.BASE_SLEEPWALKERS; i++) {
+      const idx = Math.floor(42 + (i * (CONFIG.TRACK_SAMPLES - 66)) / CONFIG.BASE_SLEEPWALKERS) % CONFIG.TRACK_SAMPLES;
+      walkers.push(makeSleepwalker(idx, i * 1.37));
+    }
+    return {
+      mode: mode, highScore: prevHighScore, newRecord: false,
+      gameOverReason: 'TIME EXPIRED ON THE SALT EXCHANGE',
+      elapsed: 0, timeLeft: CONFIG.INITIAL_TIME, lastTickSec: 6,
+      score: 0, lap: 1, gateIndex: 0, gatesCleared: 0, lastGateTime: -10, opinion: CONFIG.OPINION_INIT,
+      charmCharge: 1.0, rewindHistory: [], rewindTrail: [], rewindTrailTimer: 0,
+      promisesDue: 0, promiseCooldown: 0, promisesHonored: 0, promisesBroken: 0,
+      squeezeProgress: 0, squeezeTimer: 0, reliefDrops: [],
+      pledges: CONFIG.PLEDGE_SPOTS.map(function (p) { return { x: p.x, y: p.y, label: p.label, active: true }; }),
+      sleepwalkers: walkers, barricades: [], particles: [], skids: [], popups: [],
+      shake: 0, hitFlash: 0,
+      coachText: 'FOLLOW THE CYAN ARROW TO HIT CHECKPOINTS FOR +TIME',
+      coachTimer: 5.5, hairpinTipShown: false, promiseTipShown: false,
+      car: {
+        x: CONFIG.START_X, y: CONFIG.START_Y, vx: 0, vy: 0, angle: CONFIG.START_ANGLE,
+        steer: 0, speed: 0, drifting: false, driftIntensity: 0, phaseTimer: 0, boostTimer: 0, surface: 'ice'
+      },
+      camX: CONFIG.START_X - CONFIG.PIXEL_W * 0.5, camY: CONFIG.START_Y - CONFIG.PIXEL_H * 0.5, camZoom: CONFIG.ZOOM_MAX
+    };
+  }
+
+  let state = createRunState('title', loadHighScore());
+
+  function syncHighScore(persistNow) {
+    const floored = Math.floor(state.score);
+    if (floored > state.highScore) {
+      state.highScore = floored; state.newRecord = true;
+      if (persistNow) saveHighScore(state.highScore);
+    } else if (persistNow && state.newRecord) saveHighScore(state.highScore);
+  }
+
+  function startNewRun() {
+    ensureAudio(); silenceContinuousAudio();
+    input.rewindQueued = false; input.promiseQueued = false;
+    state = createRunState('playing', Math.max(state.highScore, loadHighScore()));
+    sfxGate(false);
+  }
+
+  function setPaused(paused) {
+    if (paused && state.mode === 'playing') { state.mode = 'paused'; silenceContinuousAudio(); }
+    else if (!paused && state.mode === 'paused') state.mode = 'playing';
+  }
+
+  /* -------------------- Particles, Popups & Dynamic Spawns -------------------- */
+  function addParticle(x, y, vx, vy, life, color, size) {
+    if (state.particles.length >= CONFIG.MAX_PARTICLES) state.particles.shift();
+    state.particles.push({ x: x, y: y, vx: vx, vy: vy, life: life, color: color, size: size || 2 });
+  }
+  function addSkid(x, y, color) {
+    if (state.skids.length >= CONFIG.MAX_SKIDS) state.skids.shift();
+    state.skids.push({ x: x, y: y, color: color, life: 4.5 });
+  }
+  function addPopup(x, y, text, color) { state.popups.push({ x: x, y: y, text: text, color: color || '#fff6e8', life: 1.15 }); }
+  function setCoach(text, duration) { state.coachText = text; state.coachTimer = duration || 4.2; }
+
+  function opinionTier(op) {
+    if (op >= CONFIG.OPINION_CHEER_MIN) return { label: 'CHEERING CROWDS', color: '#52f296' };
+    if (op >= CONFIG.OPINION_SPIN_MIN) return { label: 'MEDIA SPIN', color: '#6ef7ff' };
+    if (op > CONFIG.OPINION_UNREST_MAX) return { label: 'SKEPTICAL STREET', color: '#ffd166' };
+    return { label: 'OPEN UNREST', color: '#ff5d73' };
+  }
+
+  function spawnReliefDropForNextGate(offsetGates) {
+    const g = track.gates[(state.gateIndex + (offsetGates || 0)) % track.gates.length];
+    const s = track.samples[(g.sampleIdx - 10 + CONFIG.TRACK_SAMPLES) % CONFIG.TRACK_SAMPLES];
+    state.reliefDrops.push({ x: s.x + s.nx * 14, y: s.y + s.ny * 14 });
+  }
+
+  function syncSleepwalkerCount() {
+    const desired = Math.min(CONFIG.MAX_SLEEPWALKERS,
+      CONFIG.BASE_SLEEPWALKERS + (state.lap - 1) * 2 +
+      (state.opinion <= CONFIG.OPINION_UNREST_MAX ? 3 : 0) + (state.squeezeTimer > 0 ? 3 : 0));
+    while (state.sleepwalkers.length < desired) {
+      let idx = Math.floor(Math.random() * CONFIG.TRACK_SAMPLES);
+      if (Math.hypot(track.samples[idx].x - state.car.x, track.samples[idx].y - state.car.y) < 180) {
+        idx = (idx + 140) % CONFIG.TRACK_SAMPLES;
+      }
+      state.sleepwalkers.push(makeSleepwalker(idx, Math.random() * 6.28));
+    }
+  }
+
+  function syncUnrestBarricades() {
+    if (state.opinion > CONFIG.OPINION_UNREST_MAX + 4) { state.barricades.length = 0; return; }
+    if (state.opinion <= CONFIG.OPINION_UNREST_MAX && state.barricades.length < 3) {
+      for (let k = 1; k <= 3 && state.barricades.length < 3; k++) {
+        const g = track.gates[(state.gateIndex + k) % track.gates.length], side = k % 2 === 0 ? 18 : -18;
+        const bx = g.x - g.tx * 70 + g.nx * side, by = g.y - g.ty * 70 + g.ny * side;
+        if (Math.hypot(bx - state.car.x, by - state.car.y) > 130) state.barricades.push({ x: bx, y: by });
+      }
+    }
+  }
+
+  /* -------------------- Signature Mechanics -------------------- */
+  function triggerRewind() {
+    if (state.charmCharge < 1.0 || state.rewindHistory.length < CONFIG.REWIND_MIN_FRAMES) return;
+    const targetSnap = state.rewindHistory[0], car = state.car;
+    state.rewindTrail = [];
+    const step = Math.max(1, Math.floor(state.rewindHistory.length / 18));
+    for (let i = 0; i < state.rewindHistory.length; i += step) {
+      state.rewindTrail.push({ x: state.rewindHistory[i].x, y: state.rewindHistory[i].y });
+    }
+    state.rewindTrail.push({ x: car.x, y: car.y });
+    state.rewindTrailTimer = 0.55;
+
+    for (let i = 0; i < 22; i++) {
+      const ang = (i / 22) * Math.PI * 2, spd = 35 + Math.random() * 75;
+      addParticle(car.x, car.y, Math.cos(ang) * spd, Math.sin(ang) * spd, 0.45, '#6ef7ff', 2);
+      addParticle(targetSnap.x, targetSnap.y, Math.cos(ang) * spd * 0.7, Math.sin(ang) * spd * 0.7, 0.5, '#ffd166', 2);
+    }
+
+    car.x = targetSnap.x; car.y = targetSnap.y; car.angle = targetSnap.angle;
+    const launchSpeed = Math.max(Math.hypot(targetSnap.vx, targetSnap.vy), CONFIG.REWIND_MIN_EXIT_SPEED);
+    car.vx = Math.cos(car.angle) * launchSpeed; car.vy = Math.sin(car.angle) * launchSpeed;
+    car.phaseTimer = CONFIG.REWIND_PHASE_TIME;
+    state.charmCharge = 0; state.rewindHistory.length = 0;
+    state.shake = Math.min(CONFIG.SHAKE_MAX, state.shake + 2.2);
+
+    if (state.elapsed - state.lastGateTime <= CONFIG.ARBITRAGE_WINDOW) {
+      state.score += CONFIG.ARBITRAGE_SCORE;
+      state.opinion = Math.min(CONFIG.OPINION_MAX, state.opinion + CONFIG.ARBITRAGE_OPINION);
+      syncHighScore(true);
+      addPopup(car.x, car.y - 14, 'CORNER-CUT ARBITRAGE +' + CONFIG.ARBITRAGE_SCORE, '#ffd166');
+    } else {
+      addPopup(car.x, car.y - 12, 'REWIND -3.0S!', '#6ef7ff');
+    }
+    sfxRewind();
+  }
+
+  function makeCivicPromise(sourceLabel) {
+    if (state.promisesDue >= CONFIG.MAX_PROMISES || state.promiseCooldown > 0) {
+      if (state.promisesDue >= CONFIG.MAX_PROMISES) addPopup(state.car.x, state.car.y - 12, 'MAX PROMISES DUE!', '#ffd166');
+      return false;
+    }
+    const title = sourceLabel || PROMISE_TITLES[state.promisesDue % PROMISE_TITLES.length];
+    state.promisesDue += 1; state.promiseCooldown = CONFIG.PROMISE_COOLDOWN;
+    state.opinion = Math.min(CONFIG.OPINION_MAX, state.opinion + CONFIG.PROMISE_OPINION_GAIN);
+    state.charmCharge = 1.0; state.car.boostTimer = CONFIG.PROMISE_BOOST_TIME;
+    if (state.squeezeTimer > 0) spawnReliefDropForNextGate(0);
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * Math.PI * 2;
+      addParticle(state.car.x, state.car.y, Math.cos(a) * 60, Math.sin(a) * 60, 0.45, '#52f296', 2);
+    }
+    addPopup(state.car.x, state.car.y - 14, 'PROMISE: ' + title, '#52f296');
+    setCoach('PROMISE WON SUPPORT & CHARM — SETTLE GOLD DROPS DURING SQUEEZE!', 4.2);
+    sfxPromise();
+    return true;
+  }
+
+  /* -------------------- Fixed-Timestep Simulation -------------------- */
+  function updateFixed(dt) {
+    if (state.mode !== 'playing') return;
+    state.elapsed += dt;
+    const car = state.car;
+
+    if (state.coachTimer > 0) state.coachTimer = Math.max(0, state.coachTimer - dt);
+    if (state.promiseCooldown > 0) state.promiseCooldown = Math.max(0, state.promiseCooldown - dt);
+    if (state.rewindTrailTimer > 0) state.rewindTrailTimer = Math.max(0, state.rewindTrailTimer - dt);
+    if (car.phaseTimer > 0) car.phaseTimer = Math.max(0, car.phaseTimer - dt);
+    if (car.boostTimer > 0) car.boostTimer = Math.max(0, car.boostTimer - dt);
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - CONFIG.SHAKE_DECAY * dt);
+    if (state.hitFlash > 0) state.hitFlash = Math.max(0, state.hitFlash - CONFIG.FLASH_DECAY * dt);
+    if (input.rewindQueued) { input.rewindQueued = false; triggerRewind(); }
+    if (input.promiseQueued) { input.promiseQueued = false; makeCivicPromise(null); }
+    state.rewindHistory.push({ x: car.x, y: car.y, vx: car.vx, vy: car.vy, angle: car.angle });
+    if (state.rewindHistory.length > CONFIG.REWIND_FRAMES) state.rewindHistory.shift();
+    const surf = surfaceAt(track, car.x, car.y);
+    car.surface = surf.kind;
+    const steerTarget = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    car.steer += (steerTarget - car.steer) * Math.min(1, CONFIG.STEER_LERP * dt);
+    let fx = Math.cos(car.angle), fy = Math.sin(car.angle);
+    let forwardSpeed = car.vx * fx + car.vy * fy;
+    let lateralSpeed = -car.vx * fy + car.vy * fx;
+    const totalSpeed = Math.hypot(car.vx, car.vy);
+    car.angle += car.steer * CONFIG.STEER_RATE * Math.min(1, totalSpeed / 58) * (forwardSpeed < -8 ? -1 : 1) * dt;
+    fx = Math.cos(car.angle); fy = Math.sin(car.angle);
+    const rx = -fy, ry = fx;
+    const maxSpd = CONFIG.CAR_MAX_SPEED + (car.boostTimer > 0 ? CONFIG.PROMISE_BOOST_SPEED : 0);
+    if (input.up) forwardSpeed += CONFIG.CAR_ACCEL * dt;
+    if (input.down) forwardSpeed -= (forwardSpeed > 12 ? CONFIG.CAR_BRAKE : CONFIG.CAR_REVERSE_ACCEL) * dt;
+    let fDrag = CONFIG.ICE_FORWARD_DRAG, lGrip = CONFIG.ICE_LATERAL_GRIP;
+    if (surf.kind === 'curb') { fDrag = CONFIG.CURB_FORWARD_DRAG; lGrip = CONFIG.CURB_LATERAL_GRIP; }
+    else if (surf.kind === 'salt') {
+      fDrag = CONFIG.SALT_FORWARD_DRAG; lGrip = CONFIG.SALT_LATERAL_GRIP;
+      if (totalSpeed > 70) state.opinion = Math.max(0, state.opinion - CONFIG.SALT_OPINION_DRAIN * dt);
+    }
+    forwardSpeed = Math.max(-CONFIG.CAR_MAX_REVERSE, Math.min(maxSpd, forwardSpeed - forwardSpeed * fDrag * dt));
+    lateralSpeed -= lateralSpeed * Math.min(1, lGrip * dt);
+    car.vx = fx * forwardSpeed + rx * lateralSpeed;
+    car.vy = fy * forwardSpeed + ry * lateralSpeed;
+    car.x += car.vx * dt; car.y += car.vy * dt;
+    car.speed = Math.hypot(car.vx, car.vy);
+    const pad = 28;
+    if (car.x < pad) { car.x = pad; car.vx = Math.abs(car.vx) * 0.5; }
+    if (car.x > CONFIG.WORLD_W - pad) { car.x = CONFIG.WORLD_W - pad; car.vx = -Math.abs(car.vx) * 0.5; }
+    if (car.y < pad) { car.y = pad; car.vy = Math.abs(car.vy) * 0.5; }
+    if (car.y > CONFIG.WORLD_H - pad) { car.y = CONFIG.WORLD_H - pad; car.vy = -Math.abs(car.vy) * 0.5; }
+    const absSlip = Math.abs(lateralSpeed);
+    car.drifting = surf.kind !== 'salt' && car.speed > CONFIG.DRIFT_SPEED_MIN && absSlip > CONFIG.DRIFT_SLIP_MIN;
+    car.driftIntensity = car.drifting ? Math.min(1, (absSlip - CONFIG.DRIFT_SLIP_MIN) / 70) : 0;
+
+    if (car.drifting) {
+      state.score += CONFIG.DRIFT_SCORE_RATE * car.driftIntensity * dt;
+      state.opinion = Math.min(CONFIG.OPINION_MAX, state.opinion + CONFIG.DRIFT_OPINION_RATE * dt);
+      if (Math.random() < 0.75) {
+        addSkid(car.x - fx * 7 + rx * 4, car.y - fy * 7 + ry * 4, 'rgba(210, 244, 255, 0.45)');
+        addSkid(car.x - fx * 7 - rx * 4, car.y - fy * 7 - ry * 4, 'rgba(210, 244, 255, 0.45)');
+        addParticle(car.x - fx * 8, car.y - fy * 8, -car.vx * 0.2 + (Math.random() - 0.5) * 24, -car.vy * 0.2 + (Math.random() - 0.5) * 24, 0.32, '#e0f7ff', 2);
+      }
+    } else if (surf.kind === 'salt' && car.speed > 45 && Math.random() < 0.65) {
+      addSkid(car.x - fx * 7, car.y - fy * 7, 'rgba(190, 128, 158, 0.38)');
+      addParticle(car.x - fx * 8, car.y - fy * 8, (Math.random() - 0.5) * 32, (Math.random() - 0.5) * 32, 0.35, '#e09f7d', 2);
+    }
+
+    let charmRate = 1 / CONFIG.CHARM_BASE_COOLDOWN;
+    if (state.opinion >= CONFIG.OPINION_CHEER_MIN) charmRate *= CONFIG.CHARM_CHEER_MULT;
+    else if (state.opinion <= CONFIG.OPINION_UNREST_MAX) charmRate *= CONFIG.CHARM_UNREST_MULT;
+    if (car.drifting) charmRate += CONFIG.CHARM_DRIFT_BOOST * car.driftIntensity;
+    state.charmCharge = Math.min(1.0, state.charmCharge + charmRate * dt);
+
+    if (!state.hairpinTipShown && state.gateIndex === 1 && state.charmCharge >= 0.95 &&
+        Math.hypot(car.x - track.gates[1].x, car.y - track.gates[1].y) < 340) {
+      state.hairpinTipShown = true;
+      setCoach('HAIRPIN AHEAD: HIT GATE 2 THEN PRESS [SPACE] TO REWIND 3S & CUT NECK!', 5.2);
+    }
+    if (!state.promiseTipShown && state.elapsed > 18 && state.promisesDue === 0 && state.squeezeTimer <= 0) {
+      state.promiseTipShown = true;
+      setCoach('PRESS [F] TO MAKE A PROMISE FOR +OPINION & INSTANT CHARM', 4.5);
+    }
+
+    for (let i = 0; i < track.crystals.length; i++) {
+      const c = track.crystals[i], dx = car.x - c.x, dy = car.y - c.y;
+      const minD = CONFIG.CAR_RADIUS + CONFIG.CRYSTAL_RADIUS, dist = Math.hypot(dx, dy);
+      if (dist < minD) {
+        const nx = dist > 1e-5 ? dx / dist : 1, ny = dist > 1e-5 ? dy / dist : 0;
+        car.x = c.x + nx * (minD + 1); car.y = c.y + ny * (minD + 1);
+        car.vx = nx * Math.max(45, car.speed * 0.45); car.vy = ny * Math.max(45, car.speed * 0.45);
+        state.shake = Math.min(CONFIG.SHAKE_MAX, state.shake + 3.2);
+        state.hitFlash = Math.min(CONFIG.FLASH_MAX, state.hitFlash + 0.18);
+        sfxHit();
+      }
+    }
+
+    for (let i = 0; i < state.pledges.length; i++) {
+      const p = state.pledges[i];
+      if (p.active && Math.hypot(car.x - p.x, car.y - p.y) < 32 && makeCivicPromise(p.label)) p.active = false;
+    }
+
+    if (state.squeezeTimer > 0) {
+      state.squeezeTimer -= dt;
+      state.opinion = Math.max(0, state.opinion - 0.75 * dt);
+      if (state.promisesDue > 0 && state.reliefDrops.length === 0) spawnReliefDropForNextGate(0);
+
+      for (let i = state.reliefDrops.length - 1; i >= 0; i--) {
+        const drop = state.reliefDrops[i];
+        if (Math.hypot(car.x - drop.x, car.y - drop.y) <= CONFIG.RELIEF_RADIUS) {
+          state.reliefDrops.splice(i, 1);
+          if (state.promisesDue > 0) {
+            state.promisesDue -= 1; state.promisesHonored += 1; state.score += CONFIG.HONOR_SCORE;
+            state.timeLeft = Math.min(CONFIG.MAX_TIME_CAP, state.timeLeft + CONFIG.HONOR_TIME_BONUS);
+            state.opinion = Math.min(CONFIG.OPINION_MAX, state.opinion + CONFIG.HONOR_OPINION_GAIN);
+            syncHighScore(true);
+            addPopup(drop.x, drop.y - 10, 'PROMISE HONORED! +' + CONFIG.HONOR_TIME_BONUS.toFixed(1) + 'S', '#ffd166');
+            sfxHonor();
+            if (state.promisesDue > 0) spawnReliefDropForNextGate(1);
+          }
+        }
+      }
+
+      if (state.squeezeTimer <= 0) {
+        state.squeezeTimer = 0; state.squeezeProgress = 0; state.reliefDrops.length = 0;
+        if (state.promisesDue > 0) {
+          const broken = state.promisesDue;
+          state.promisesBroken += broken; state.promisesDue = 0;
+          state.opinion = Math.max(0, state.opinion - broken * CONFIG.DEFAULT_OPINION_LOSS);
+          state.timeLeft = Math.max(0.4, state.timeLeft - broken * CONFIG.DEFAULT_TIME_LOSS);
+          state.shake = CONFIG.SHAKE_MAX; state.hitFlash = CONFIG.FLASH_MAX;
+          addPopup(car.x, car.y - 14, 'BROKEN PROMISE x' + broken + '! UNREST!', '#ff5d73');
+          setCoach('BROKEN PROMISES TRIGGERED PUBLIC UNREST & TIME PENALTY!', 4.2);
+          sfxHit();
+        } else {
+          state.score += CONFIG.SOLVENT_BONUS_SCORE; syncHighScore(true);
+          addPopup(car.x, car.y - 14, 'SQUEEZE SURVIVED +' + CONFIG.SOLVENT_BONUS_SCORE, '#52f296');
+        }
+      }
+    } else {
+      const rate = CONFIG.SQUEEZE_FILL_BASE + state.promisesDue * CONFIG.SQUEEZE_FILL_PER_PROMISE + (state.lap - 1) * CONFIG.SQUEEZE_FILL_PER_LAP;
+      state.squeezeProgress += rate * dt;
+      if (state.squeezeProgress >= 100) {
+        state.squeezeProgress = 100; state.squeezeTimer = CONFIG.SQUEEZE_DURATION; state.reliefDrops.length = 0;
+        for (let p = 0; p < state.promisesDue; p++) spawnReliefDropForNextGate(p);
+        syncSleepwalkerCount(); sfxSqueeze();
+        setCoach(state.promisesDue > 0 ? 'HOUSING SQUEEZE! PROMISES DUE — HIT GOLD RELIEF RINGS!' : 'HOUSING SQUEEZE! EXTRA SLEEPWALKERS ON THE ICE!', 4.5);
+      }
+    }
+
+    const activeGate = track.gates[state.gateIndex];
+    if (Math.hypot(car.x - activeGate.x, car.y - activeGate.y) <= CONFIG.GATE_RADIUS) {
+      state.gatesCleared += 1; state.lastGateTime = state.elapsed;
+      const isLapComplete = state.gateIndex === track.gates.length - 1;
+      state.gateIndex = (state.gateIndex + 1) % track.gates.length;
+
+      let bonus = Math.max(CONFIG.MIN_GATE_BONUS, CONFIG.BASE_GATE_BONUS - (state.gatesCleared - 1) * CONFIG.GATE_BONUS_DECAY);
+      if (state.opinion >= CONFIG.OPINION_CHEER_MIN) bonus += CONFIG.CROWD_CHEER_TIME_BONUS;
+      else if (state.opinion <= CONFIG.OPINION_UNREST_MAX) bonus -= CONFIG.CROWD_UNREST_TIME_PENALTY;
+      if (isLapComplete) bonus += CONFIG.LAP_TIME_BONUS;
+      bonus = Math.max(1.4, bonus);
+
+      state.timeLeft = Math.min(CONFIG.MAX_TIME_CAP, state.timeLeft + bonus);
+      const mult = state.opinion >= CONFIG.OPINION_CHEER_MIN ? 1.3 : (state.opinion <= CONFIG.OPINION_UNREST_MAX ? 0.85 : 1.0);
+      const pts = Math.round((CONFIG.GATE_BASE_SCORE + car.speed * 0.5 + state.lap * 35) * mult);
+      state.score += pts; state.opinion = Math.min(CONFIG.OPINION_MAX, state.opinion + 2.5);
+      syncHighScore(true);
+
+      for (let i = 0; i < 18; i++) {
+        const a = (i / 18) * Math.PI * 2;
+        addParticle(activeGate.x, activeGate.y, Math.cos(a) * 65, Math.sin(a) * 65, 0.48, isLapComplete ? '#ffd166' : '#6ef7ff', 2);
+      }
+      addPopup(activeGate.x, activeGate.y - 12, '+' + bonus.toFixed(1) + 'S  +' + pts, '#6ef7ff');
+      if (isLapComplete) {
+        state.lap += 1;
+        for (let i = 0; i < state.pledges.length; i++) state.pledges[i].active = true;
+        syncSleepwalkerCount();
+        addPopup(car.x, car.y - 24, 'LAP ' + state.lap + ' BELL!', '#ffd166');
+      }
+      sfxGate(isLapComplete);
+    }
+
+    syncSleepwalkerCount();
+    for (let i = 0; i < state.sleepwalkers.length; i++) {
+      const w = state.sleepwalkers[i];
+      if (w.nearCooldown > 0) w.nearCooldown = Math.max(0, w.nearCooldown - dt);
+      if (w.stunTimer > 0) { w.stunTimer = Math.max(0, w.stunTimer - dt); continue; }
+      w.phase += (w.speed / Math.max(20, w.span)) * dt;
+      const offset = Math.sin(w.phase) * w.span;
+      w.x = w.anchorX + w.nx * offset; w.y = w.anchorY + w.ny * offset;
+
+      if (car.phaseTimer > 0) continue;
+      const dx = car.x - w.x, dy = car.y - w.y, dist = Math.hypot(dx, dy);
+      if (dist < CONFIG.CAR_RADIUS + CONFIG.WALKER_RADIUS) {
+        const pushX = dist > 1e-5 ? -dx / dist : w.nx, pushY = dist > 1e-5 ? -dy / dist : w.ny;
+        w.x += pushX * 26; w.y += pushY * 26; w.stunTimer = 2.4;
+        car.vx *= CONFIG.WALKER_HIT_SLOW; car.vy *= CONFIG.WALKER_HIT_SLOW;
+        state.timeLeft = Math.max(0.2, state.timeLeft - CONFIG.WALKER_HIT_TIME_LOSS);
+        state.opinion = Math.max(0, state.opinion - CONFIG.WALKER_HIT_OPINION_LOSS);
+        state.shake = CONFIG.SHAKE_MAX; state.hitFlash = CONFIG.FLASH_MAX;
+        for (let p = 0; p < 12; p++) addParticle(w.x, w.y, (Math.random() - 0.5) * 90, (Math.random() - 0.5) * 90, 0.5, '#fff6e8', 2);
+        addPopup(w.x, w.y - 12, 'SLEEPWALKER HIT! -' + CONFIG.WALKER_HIT_TIME_LOSS.toFixed(1) + 'S', '#ff5d73');
+        sfxHit();
+      } else if (dist < CONFIG.WALKER_NEAR_RADIUS && car.speed > 130 && w.nearCooldown <= 0) {
+        w.nearCooldown = 3.0; state.score += CONFIG.WALKER_NEAR_SCORE;
+        state.opinion = Math.min(CONFIG.OPINION_MAX, state.opinion + CONFIG.WALKER_NEAR_OPINION);
+        addPopup(w.x, w.y - 10, 'CLEAN PASS +' + CONFIG.WALKER_NEAR_SCORE, '#52f296');
+      }
+    }
+
+    syncUnrestBarricades();
+    for (let i = state.barricades.length - 1; i >= 0; i--) {
+      const b = state.barricades[i];
+      if (Math.hypot(car.x - b.x, car.y - b.y) < CONFIG.CAR_RADIUS + CONFIG.BARRICADE_RADIUS) {
+        state.barricades.splice(i, 1);
+        car.vx *= CONFIG.BARRICADE_HIT_SLOW; car.vy *= CONFIG.BARRICADE_HIT_SLOW;
+        state.shake = Math.min(CONFIG.SHAKE_MAX, state.shake + 3.5);
+        state.hitFlash = Math.min(CONFIG.FLASH_MAX, state.hitFlash + 0.22);
+        for (let p = 0; p < 12; p++) addParticle(b.x, b.y, (Math.random() - 0.5) * 100, (Math.random() - 0.5) * 100, 0.4, '#ff4d6d', 2);
+        addPopup(b.x, b.y - 10, 'UNREST BARRICADE!', '#ff5d73');
+        sfxHit();
+      }
+    }
+
+    for (let i = state.skids.length - 1; i >= 0; i--) {
+      state.skids[i].life -= dt; if (state.skids[i].life <= 0) state.skids.splice(i, 1);
+    }
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt; pt.life -= dt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+    for (let i = state.popups.length - 1; i >= 0; i--) {
+      state.popups[i].y -= 18 * dt; state.popups[i].life -= dt;
+      if (state.popups[i].life <= 0) state.popups.splice(i, 1);
+    }
+
+    const speedFrac = Math.min(1, car.speed / CONFIG.CAR_MAX_SPEED);
+    const targetZoom = CONFIG.ZOOM_MAX - (CONFIG.ZOOM_MAX - CONFIG.ZOOM_MIN) * speedFrac;
+    state.camZoom += (targetZoom - state.camZoom) * Math.min(1, CONFIG.ZOOM_LERP * dt);
+    const halfViewW = (CONFIG.PIXEL_W * 0.5) / state.camZoom;
+    const halfViewH = (CONFIG.PIXEL_H * 0.5) / state.camZoom;
+    const targetCamX = car.x + Math.cos(car.angle) * CONFIG.CAM_LOOKAHEAD * speedFrac - CONFIG.PIXEL_W * 0.5;
+    const targetCamY = car.y + Math.sin(car.angle) * CONFIG.CAM_LOOKAHEAD * speedFrac - CONFIG.PIXEL_H * 0.5;
+    const minCamX = halfViewW - CONFIG.PIXEL_W * 0.5, maxCamX = CONFIG.WORLD_W - halfViewW - CONFIG.PIXEL_W * 0.5;
+    const minCamY = halfViewH - CONFIG.PIXEL_H * 0.5, maxCamY = CONFIG.WORLD_H - halfViewH - CONFIG.PIXEL_H * 0.5;
+    state.camX = Math.max(minCamX, Math.min(maxCamX, state.camX + (targetCamX - state.camX) * Math.min(1, CONFIG.CAM_LERP * dt)));
+    state.camY = Math.max(minCamY, Math.min(maxCamY, state.camY + (targetCamY - state.camY) * Math.min(1, CONFIG.CAM_LERP * dt)));
+
+    syncHighScore(false);
+    state.timeLeft -= dt;
+    if (state.timeLeft > 0 && state.timeLeft < 5.0) {
+      const sec = Math.ceil(state.timeLeft);
+      if (sec !== state.lastTickSec) { state.lastTickSec = sec; sfxTick(); }
+    } else state.lastTickSec = 6;
+
+    updateEngineAudio(speedFrac, car.driftIntensity, true);
+    if (state.timeLeft <= 0) {
+      state.timeLeft = 0; state.mode = 'gameover';
+      silenceContinuousAudio(); syncHighScore(true); sfxGameOver();
+    }
+  }
+
+  /* -------------------- Offscreen Pixel-Art World Renderer -------------------- */
+  function strokeTrackRibbon(camX, camY, color, width) {
+    bctx.beginPath();
+    for (let i = 0; i < track.samples.length; i++) {
+      const s = track.samples[i];
+      if (i === 0) bctx.moveTo(s.x - camX, s.y - camY); else bctx.lineTo(s.x - camX, s.y - camY);
+    }
+    bctx.closePath(); bctx.strokeStyle = color; bctx.lineWidth = width; bctx.stroke();
+  }
+
+  function renderPixelWorld(attractTime) {
+    let camX = Math.round(state.camX), camY = Math.round(state.camY);
+    const zoom = state.mode === 'title' ? CONFIG.ZOOM_MAX : state.camZoom;
+    if (state.mode === 'title') {
+      const s = track.samples[Math.floor((attractTime * 18) % track.samples.length)];
+      camX = Math.round(Math.max(0, Math.min(CONFIG.WORLD_W - CONFIG.PIXEL_W, s.x - CONFIG.PIXEL_W * 0.5)));
+      camY = Math.round(Math.max(0, Math.min(CONFIG.WORLD_H - CONFIG.PIXEL_H, s.y - CONFIG.PIXEL_H * 0.5)));
+    }
+    const padX = Math.ceil((CONFIG.PIXEL_W * (1 / zoom - 1)) * 0.5) + 4;
+    const padY = Math.ceil((CONFIG.PIXEL_H * (1 / zoom - 1)) * 0.5) + 4;
+
+    bctx.save();
+    bctx.translate(CONFIG.PIXEL_W * 0.5, CONFIG.PIXEL_H * 0.5);
+    bctx.scale(zoom, zoom);
+    bctx.translate(-CONFIG.PIXEL_W * 0.5, -CONFIG.PIXEL_H * 0.5);
+
+    bctx.save(); bctx.translate(-camX, -camY);
+    bctx.fillStyle = state.squeezeTimer > 0 ? squeezePattern : saltPattern;
+    bctx.fillRect(camX - padX, camY - padY, CONFIG.PIXEL_W + padX * 2, CONFIG.PIXEL_H + padY * 2);
+    bctx.restore();
+    for (let i = 0; i < CONFIG.FROST_BRIDGES.length; i++) {
+      const br = CONFIG.FROST_BRIDGES[i];
+      bctx.save(); bctx.lineCap = 'round';
+      bctx.strokeStyle = '#6389b5'; bctx.lineWidth = 34;
+      bctx.beginPath(); bctx.moveTo(br.ax - camX, br.ay - camY); bctx.lineTo(br.bx - camX, br.by - camY); bctx.stroke();
+      bctx.strokeStyle = '#b9ebff'; bctx.lineWidth = 2; bctx.setLineDash([4, 4]); bctx.stroke();
+      bctx.restore();
+    }
+    bctx.save(); bctx.lineJoin = 'round'; bctx.lineCap = 'round';
+    strokeTrackRibbon(camX, camY, '#e08d79', CONFIG.CURB_HALF_W * 2);
+    strokeTrackRibbon(camX, camY, '#d8f3ff', (CONFIG.TRACK_HALF_W + 3) * 2);
+    strokeTrackRibbon(camX, camY, '#7bb4d9', CONFIG.TRACK_HALF_W * 2);
+    strokeTrackRibbon(camX, camY, '#9fd3f0', CONFIG.TRACK_HALF_W * 1.15);
+    strokeTrackRibbon(camX, camY, 'rgba(255, 214, 170, 0.35)', 4);
+    bctx.restore();
+    for (let i = 0; i < state.skids.length; i++) {
+      const sk = state.skids[i], sx = Math.round(sk.x - camX), sy = Math.round(sk.y - camY);
+      if (sx >= -padX - 4 && sx <= CONFIG.PIXEL_W + padX + 4 && sy >= -padY - 4 && sy <= CONFIG.PIXEL_H + padY + 4) {
+        bctx.fillStyle = sk.color; bctx.fillRect(sx, sy, 2, 2);
+      }
+    }
+    for (let i = 0; i < state.pledges.length; i++) {
+      const p = state.pledges[i];
+      if (!p.active) continue;
+      const px = Math.round(p.x - camX), py = Math.round(p.y - camY);
+      bctx.strokeStyle = '#52f296'; bctx.lineWidth = 2; bctx.strokeRect(px - 12, py - 8, 24, 16);
+      paintRects(bctx, 'rgba(82, 242, 150, 0.28)', [[px - 11, py - 7, 22, 14]]);
+      paintRects(bctx, '#fff6e8', [[px - 2, py - 4, 2, 8], [px - 2, py - 4, 6, 2], [px - 2, py - 1, 5, 2]]);
+    }
+    for (let i = 0; i < state.reliefDrops.length; i++) {
+      const d = state.reliefDrops[i], dx = Math.round(d.x - camX), dy = Math.round(d.y - camY);
+      bctx.strokeStyle = '#ffd166'; bctx.lineWidth = 2;
+      bctx.beginPath(); bctx.arc(dx, dy, 14 + Math.round(Math.sin(state.elapsed * 8) * 3), 0, Math.PI * 2); bctx.stroke();
+      paintRects(bctx, '#ffd166', [[dx - 4, dy - 4, 8, 8]]);
+      paintRects(bctx, '#24150e', [[dx - 1, dy - 3, 2, 6]]);
+    }
+
+    for (let i = 0; i < track.gates.length; i++) {
+      const g = track.gates[i], isActive = i === state.gateIndex, isFinish = i === track.gates.length - 1;
+      const span = CONFIG.TRACK_HALF_W + 4;
+      const ax = Math.round(g.x - g.nx * span - camX), ay = Math.round(g.y - g.ny * span - camY);
+      const bx = Math.round(g.x + g.nx * span - camX), by = Math.round(g.y + g.ny * span - camY);
+      if (isFinish || isActive) {
+        bctx.save();
+        if (isFinish && !isActive) bctx.setLineDash([4, 4]);
+        bctx.strokeStyle = isActive ? (isFinish ? '#ffd166' : '#6ef7ff') : '#fff6e8';
+        bctx.lineWidth = isActive ? 3 : 4;
+        bctx.beginPath(); bctx.moveTo(ax, ay); bctx.lineTo(bx, by); bctx.stroke();
+        bctx.restore();
+      }
+      paintRects(bctx, 'rgba(18, 10, 32, 0.55)', [[ax + 4, ay + 2, 8, 4], [bx + 4, by + 2, 8, 4]]);
+      paintRects(bctx, isActive ? '#6ef7ff' : '#73608f', [[ax - 3, ay - 3, 6, 6], [bx - 3, by - 3, 6, 6]]);
+    }
+    for (let i = 0; i < track.stands.length; i++) {
+      const st = track.stands[i], sx = Math.round(st.x - camX), sy = Math.round(st.y - camY);
+      if (sx < -padX - 40 || sx > CONFIG.PIXEL_W + padX + 40 || sy < -padY - 40 || sy > CONFIG.PIXEL_H + padY + 40) continue;
+      paintRects(bctx, 'rgba(18, 10, 32, 0.55)', [[sx - 14, sy - 6, 38, 18]]);
+      paintRects(bctx, '#3f2e56', [[sx - 18, sy - 9, 36, 18]]);
+      paintRects(bctx, '#5c467a', [[sx - 16, sy - 7, 32, 4], [sx - 16, sy - 1, 32, 4]]);
+      const cheering = state.opinion >= CONFIG.OPINION_CHEER_MIN, unrest = state.opinion <= CONFIG.OPINION_UNREST_MAX;
+      for (let c = 0; c < 6; c++) {
+        const bounce = cheering ? Math.round(Math.abs(Math.sin(state.elapsed * 9 + c)) * 2) : 0;
+        const cx = sx - 13 + c * 5, cy = sy - 6 - bounce;
+        paintRects(bctx, unrest ? '#ff4d6d' : (cheering ? '#52f296' : '#ffd166'), [[cx, cy, 3, 4]]);
+        if (unrest && c % 2 === 0) paintRects(bctx, '#fff6e8', [[cx, cy - 3, 4, 2]]);
+      }
+    }
+    for (let i = 0; i < track.crystals.length; i++) {
+      const cr = track.crystals[i], cx = Math.round(cr.x - camX), cy = Math.round(cr.y - camY);
+      if (cx >= -padX - 24 && cx <= CONFIG.PIXEL_W + padX + 24 && cy >= -padY - 24 && cy <= CONFIG.PIXEL_H + padY + 24) {
+        paintRects(bctx, 'rgba(18, 10, 32, 0.55)', [[cx + 2, cy + 4, 14, 5]]);
+        bctx.drawImage(sprites.crystal, cx - 8, cy - 12);
+      }
+    }
+    for (let i = 0; i < state.barricades.length; i++) {
+      const bx = Math.round(state.barricades[i].x - camX), by = Math.round(state.barricades[i].y - camY);
+      paintRects(bctx, 'rgba(18, 10, 32, 0.55)', [[bx - 6, by + 3, 18, 4]]);
+      bctx.drawImage(sprites.barricade, bx - 9, by - 5);
+    }
+    const walkFrame = Math.floor(state.elapsed * 4) % 2;
+    for (let i = 0; i < state.sleepwalkers.length; i++) {
+      const w = state.sleepwalkers[i], wx = Math.round(w.x - camX), wy = Math.round(w.y - camY);
+      if (wx < -padX - 20 || wx > CONFIG.PIXEL_W + padX + 20 || wy < -padY - 20 || wy > CONFIG.PIXEL_H + padY + 20) continue;
+      paintRects(bctx, 'rgba(18, 10, 32, 0.55)', [[wx - 2, wy + 4, 12, 4]]);
+      bctx.fillStyle = 'rgba(255, 209, 102, 0.18)';
+      bctx.beginPath(); bctx.arc(wx + 4, wy + 1, 9, 0, Math.PI * 2); bctx.fill();
+      if (w.stunTimer <= 0 || Math.floor(state.elapsed * 14) % 2 !== 0) bctx.drawImage(sprites.walkers[walkFrame], wx - 6, wy - 8);
+    }
+
+    if (state.rewindTrailTimer > 0 && state.rewindTrail.length > 1) {
+      bctx.strokeStyle = '#6ef7ff'; bctx.lineWidth = 2; bctx.beginPath();
+      for (let i = 0; i < state.rewindTrail.length; i++) {
+        const pt = state.rewindTrail[i];
+        if (i === 0) bctx.moveTo(pt.x - camX, pt.y - camY); else bctx.lineTo(pt.x - camX, pt.y - camY);
+      }
+      bctx.stroke();
+    }
+
+    if (state.mode !== 'title' && state.rewindHistory.length >= CONFIG.REWIND_MIN_FRAMES) {
+      const anchor = state.rewindHistory[0], gx = Math.round(anchor.x - camX), gy = Math.round(anchor.y - camY);
+      bctx.save();
+      bctx.strokeStyle = state.charmCharge >= 1.0 ? 'rgba(110, 247, 255, 0.5)' : 'rgba(140, 120, 180, 0.25)';
+      bctx.setLineDash([2, 3]);
+      bctx.beginPath(); bctx.moveTo(gx, gy); bctx.lineTo(Math.round(state.car.x - camX), Math.round(state.car.y - camY)); bctx.stroke();
+      if (state.charmCharge >= 1.0) {
+        bctx.setLineDash([]); bctx.translate(gx, gy); bctx.rotate(anchor.angle); bctx.drawImage(sprites.ghost, -10, -6);
+      }
+      bctx.restore();
+    }
+
+    if (state.mode !== 'title') {
+      const car = state.car, cx = Math.round(car.x - camX), cy = Math.round(car.y - camY);
+      bctx.save(); bctx.translate(cx, cy); bctx.rotate(car.angle);
+      bctx.fillStyle = 'rgba(255, 242, 195, 0.14)';
+      bctx.beginPath(); bctx.moveTo(8, 0); bctx.lineTo(54, -18); bctx.lineTo(54, 18); bctx.closePath(); bctx.fill();
+      bctx.restore();
+      paintRects(bctx, 'rgba(18, 10, 32, 0.55)', [[cx - 5, cy + 4, 18, 6]]);
+      if (car.phaseTimer <= 0 || Math.floor(state.elapsed * 20) % 2 === 0) {
+        bctx.save(); bctx.translate(cx, cy); bctx.rotate(car.angle); bctx.drawImage(sprites.car, -10, -6); bctx.restore();
+      }
+    }
+
+    for (let i = 0; i < state.particles.length; i++) {
+      const pt = state.particles[i];
+      bctx.fillStyle = pt.color; bctx.fillRect(Math.round(pt.x - camX), Math.round(pt.y - camY), pt.size, pt.size);
+    }
+    bctx.restore();
+    return { camX: camX, camY: camY, zoom: zoom };
+  }
+
+  /* -------------------- Crisp HUD & Menus (>= 16px Equivalent) -------------------- */
+  function drawPanel(x, y, w, h, borderColor) {
+    ctx.fillStyle = 'rgba(13, 9, 23, 0.88)'; ctx.fillRect(x, y, w, h);
+    ctx.strokeStyle = borderColor || '#7d679e'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+  }
+
+  function drawMeter(x, y, w, h, ratio, color) {
+    ctx.fillStyle = '#1d152e'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = color; ctx.fillRect(x, y, Math.round(w * Math.max(0, Math.min(1, ratio))), h);
+    ctx.strokeStyle = '#5e4b7a'; ctx.lineWidth = 1; ctx.strokeRect(x, y, w, h);
+  }
+
+  function worldToScreen(worldX, worldY, camX, camY, zoom) {
+    return {
+      x: (CONFIG.PIXEL_W * 0.5 + (worldX - camX - CONFIG.PIXEL_W * 0.5) * zoom) * CONFIG.PIXEL_SCALE,
+      y: (CONFIG.PIXEL_H * 0.5 + (worldY - camY - CONFIG.PIXEL_H * 0.5) * zoom) * CONFIG.PIXEL_SCALE
+    };
+  }
+
+  function drawTargetIndicator(worldX, worldY, camX, camY, zoom, color, label) {
+    const pos = worldToScreen(worldX, worldY, camX, camY, zoom), sx = pos.x, sy = pos.y, margin = 58;
+    if (sx >= margin && sx <= CONFIG.DISPLAY_W - margin && sy >= margin && sy <= CONFIG.DISPLAY_H - margin) return;
+    const cx = CONFIG.DISPLAY_W * 0.5, cy = CONFIG.DISPLAY_H * 0.5, ang = Math.atan2(sy - cy, sx - cx);
+    const rx = cx + Math.cos(ang) * (cx - margin);
+    const ry = Math.max(96, Math.min(CONFIG.DISPLAY_H - 64, cy + Math.sin(ang) * (cy - margin)));
+    ctx.save(); ctx.translate(rx, ry); ctx.rotate(ang); ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-10, -9); ctx.lineTo(-6, 0); ctx.lineTo(-10, 9); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.font = 'bold 16px "Courier New", monospace'; ctx.fillStyle = color; ctx.textAlign = 'center';
+    ctx.fillText(label, rx, ry - 14);
+  }
+
+  function renderHUD(camX, camY, zoom) {
+    ctx.font = 'bold 16px "Courier New", monospace'; ctx.textAlign = 'center';
+    for (let i = 0; i < state.popups.length; i++) {
+      const p = state.popups[i], pos = worldToScreen(p.x, p.y, camX, camY, zoom);
+      ctx.fillStyle = '#0c0814'; ctx.fillText(p.text, pos.x + 2, pos.y + 2);
+      ctx.fillStyle = p.color; ctx.fillText(p.text, pos.x, pos.y);
+    }
+
+    const gate = track.gates[state.gateIndex];
+    drawTargetIndicator(gate.x, gate.y, camX, camY, zoom, '#6ef7ff', 'GATE ' + (state.gateIndex + 1));
+    if (state.squeezeTimer > 0 && state.reliefDrops.length > 0) {
+      drawTargetIndicator(state.reliefDrops[0].x, state.reliefDrops[0].y, camX, camY, zoom, '#ffd166', 'PAY DUE');
+    }
+
+    drawPanel(14, 12, 260, 72, '#7d679e');
+    ctx.textAlign = 'left'; ctx.font = 'bold 19px "Courier New", monospace';
+    ctx.fillStyle = '#fff6e8'; ctx.fillText('SCORE ' + Math.floor(state.score).toLocaleString(), 26, 37);
+    ctx.font = 'bold 16px "Courier New", monospace';
+    ctx.fillStyle = '#c8b6e2'; ctx.fillText('BEST  ' + Math.floor(state.highScore).toLocaleString(), 26, 57);
+    ctx.fillStyle = '#6ef7ff'; ctx.fillText('LAP ' + state.lap + '  GATE ' + (state.gateIndex + 1) + '/' + track.gates.length, 26, 76);
+
+    const urgent = state.timeLeft < 5.0;
+    drawPanel(370, 12, 220, 68, urgent ? '#ff5d73' : '#6ef7ff');
+    ctx.textAlign = 'center'; ctx.font = 'bold 16px "Courier New", monospace';
+    ctx.fillStyle = '#c8b6e2'; ctx.fillText('CHECKPOINT CLOCK', 480, 33);
+    ctx.font = 'bold 30px "Courier New", monospace';
+    ctx.fillStyle = urgent ? '#ff5d73' : (state.timeLeft < 8.5 ? '#ffd166' : '#6ef7ff');
+    ctx.fillText(state.timeLeft.toFixed(1) + 's', 480, 67);
+
+    const tier = opinionTier(state.opinion);
+    drawPanel(638, 12, 308, 86, state.squeezeTimer > 0 ? '#ff5d73' : tier.color);
+    ctx.textAlign = 'left'; ctx.font = 'bold 16px "Courier New", monospace';
+    ctx.fillStyle = tier.color; ctx.fillText('OPINION: ' + tier.label, 650, 33);
+    drawMeter(650, 40, 284, 10, state.opinion / CONFIG.OPINION_MAX, tier.color);
+    if (state.squeezeTimer > 0) {
+      ctx.fillStyle = '#ff5d73'; ctx.fillText('HOUSING SQUEEZE! ' + state.squeezeTimer.toFixed(1) + 's', 650, 70);
+      drawMeter(650, 77, 284, 10, state.squeezeTimer / CONFIG.SQUEEZE_DURATION, '#ff5d73');
+    } else {
+      ctx.fillStyle = '#ffd166'; ctx.fillText('SQUEEZE INDEX   DUE:' + state.promisesDue + '/' + CONFIG.MAX_PROMISES, 650, 70);
+      drawMeter(650, 77, 284, 10, state.squeezeProgress / 100, '#ffd166');
+    }
+
+    drawPanel(290, 476, 380, 52, state.charmCharge >= 1 ? '#6ef7ff' : '#6a5887');
+    ctx.textAlign = 'left'; ctx.font = 'bold 16px "Courier New", monospace';
+    ctx.fillStyle = state.charmCharge >= 1 ? '#6ef7ff' : '#c8b6e2';
+    ctx.fillText(state.charmCharge >= 1 ? '[SPACE] REWIND 3S: READY' : '[SPACE] REWIND 3S CHARGING', 304, 498);
+    drawMeter(304, 507, 200, 10, state.charmCharge, '#6ef7ff');
+    ctx.textAlign = 'right';
+    ctx.fillStyle = state.promisesDue >= CONFIG.MAX_PROMISES ? '#ffd166' : '#52f296';
+    ctx.fillText('[F] PROMISE (' + state.promisesDue + '/' + CONFIG.MAX_PROMISES + ')', 658, 515);
+    ctx.fillStyle = '#c8b6e2';
+    ctx.fillText('[M] ' + (audio.muted ? 'MUTED' : 'AUDIO') + '  [P] PAUSE', 944, 118);
+
+    if (state.coachTimer > 0 && state.coachText) {
+      drawPanel(150, 92, 660, 34, '#ffd166');
+      ctx.textAlign = 'center'; ctx.fillStyle = '#ffd166'; ctx.fillText(state.coachText, 480, 115);
+    }
+  }
+
+  function renderTitleScreen() {
+    ctx.fillStyle = 'rgba(10, 7, 18, 0.72)'; ctx.fillRect(0, 0, CONFIG.DISPLAY_W, CONFIG.DISPLAY_H);
+    drawPanel(130, 48, 700, 444, '#6ef7ff');
+    ctx.textAlign = 'center'; ctx.font = 'bold 44px "Courier New", monospace';
+    ctx.fillStyle = '#6ef7ff'; ctx.fillText('VAULT OF GLASS', 480, 104);
+    ctx.font = 'bold 18px "Courier New", monospace';
+    ctx.fillStyle = '#ffd166'; ctx.fillText('DUSK SALT-FLAT TIME TRIALS & CIVIC ARBITRAGE', 480, 136);
+
+    ctx.textAlign = 'left'; ctx.font = 'bold 17px "Courier New", monospace'; ctx.fillStyle = '#fff6e8';
+    const bullets = [
+      '* Hit icy checkpoints before time expires to bank bonus seconds.',
+      '* Dive tight hairpins, tag the gate, and REWIND 3S to keep it!',
+      '* Drift for Cheering Crowds; hitting sleepwalkers sparks Unrest.',
+      '* Promises win support now, but come due in a Housing Squeeze.'
+    ];
+    for (let i = 0; i < bullets.length; i++) ctx.fillText(bullets[i], 168, 180 + i * 30);
+
+    drawPanel(168, 294, 624, 122, '#7d679e');
+    ctx.fillStyle = '#6ef7ff'; ctx.fillText('CONTROLS (ON-SCREEN BUTTONS APPEAR ON TOUCH DEVICES)', 186, 320);
+    ctx.fillStyle = '#fff6e8';
+    ctx.fillText('W/S or UP/DOWN : Gas / Brake     A/D or LEFT/RIGHT : Steer', 186, 348);
+    ctx.fillText('SPACE or E     : Rewind 3s       F : Make Civic Promise', 186, 375);
+    ctx.fillText('P or ESC       : Pause           M : Mute Audio', 186, 402);
+
+    ctx.textAlign = 'center'; ctx.font = 'bold 22px "Courier New", monospace';
+    ctx.fillStyle = '#52f296'; ctx.fillText('PRESS [ENTER] OR [SPACE] OR TAP TO RACE', 480, 456);
+    if (state.highScore > 0) {
+      ctx.font = 'bold 16px "Courier New", monospace'; ctx.fillStyle = '#c8b6e2';
+      ctx.fillText('HIGH SCORE: ' + state.highScore.toLocaleString(), 480, 480);
+    }
+  }
+
+  function renderPauseOverlay() {
+    ctx.fillStyle = 'rgba(10, 7, 18, 0.72)'; ctx.fillRect(0, 0, CONFIG.DISPLAY_W, CONFIG.DISPLAY_H);
+    drawPanel(250, 150, 460, 230, '#ffd166');
+    ctx.textAlign = 'center'; ctx.font = 'bold 34px "Courier New", monospace';
+    ctx.fillStyle = '#ffd166'; ctx.fillText('TRADING HALTED', 480, 205);
+    ctx.font = 'bold 18px "Courier New", monospace'; ctx.fillStyle = '#fff6e8';
+    ctx.fillText('PRESS [P] OR [ESC] TO RESUME', 480, 252);
+    ctx.fillText('PRESS [R] TO RESTART RUN', 480, 286);
+    ctx.fillText('PRESS [M] TO TOGGLE MUTE', 480, 320);
+  }
+  function renderGameOverOverlay() {
+    ctx.fillStyle = 'rgba(10, 7, 18, 0.78)'; ctx.fillRect(0, 0, CONFIG.DISPLAY_W, CONFIG.DISPLAY_H);
+    drawPanel(190, 86, 580, 368, '#ff5d73');
+    ctx.textAlign = 'center'; ctx.font = 'bold 36px "Courier New", monospace';
+    ctx.fillStyle = '#ff5d73'; ctx.fillText('CLOSING BELL', 480, 138);
+    ctx.font = 'bold 17px "Courier New", monospace'; ctx.fillStyle = '#c8b6e2'; ctx.fillText(state.gameOverReason, 480, 168);
+    ctx.font = 'bold 24px "Courier New", monospace'; ctx.fillStyle = '#fff6e8';
+    ctx.fillText('FINAL SCORE: ' + Math.floor(state.score).toLocaleString(), 480, 212);
+    ctx.font = 'bold 18px "Courier New", monospace'; ctx.fillStyle = state.newRecord ? '#52f296' : '#ffd166';
+    ctx.fillText((state.newRecord ? 'NEW HIGH SCORE! ' : 'HIGH SCORE: ') + Math.floor(state.highScore).toLocaleString(), 480, 244);
+    const tier = opinionTier(state.opinion);
+    ctx.font = 'bold 17px "Courier New", monospace';
+    ctx.fillStyle = '#6ef7ff'; ctx.fillText('LAPS: ' + state.lap + '   CHECKPOINTS CLEARED: ' + state.gatesCleared, 480, 284);
+    ctx.fillStyle = tier.color; ctx.fillText('FINAL PUBLIC OPINION: ' + tier.label + ' (' + Math.round(state.opinion) + '%)', 480, 314);
+    ctx.fillStyle = '#fff6e8'; ctx.fillText('PROMISES HONORED: ' + state.promisesHonored + '   BROKEN: ' + state.promisesBroken, 480, 344);
+    ctx.font = 'bold 22px "Courier New", monospace'; ctx.fillStyle = '#52f296';
+    ctx.fillText('PRESS [R] OR [ENTER] OR TAP TO RESTART', 480, 412);
+  }
+  function renderFrame(attractTime) {
+    const cam = renderPixelWorld(attractTime);
+    let ox = 0, oy = 0;
+    if (state.shake > 0.1 && state.mode === 'playing') {
+      ox = Math.round((Math.random() * 2 - 1) * state.shake * CONFIG.PIXEL_SCALE);
+      oy = Math.round((Math.random() * 2 - 1) * state.shake * CONFIG.PIXEL_SCALE);
+    }
+    ctx.fillStyle = '#0c0814'; ctx.fillRect(0, 0, CONFIG.DISPLAY_W, CONFIG.DISPLAY_H);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(pixelLayer.canvas, 0, 0, CONFIG.PIXEL_W, CONFIG.PIXEL_H, ox, oy, CONFIG.DISPLAY_W, CONFIG.DISPLAY_H);
+    if (state.hitFlash > 0.01) {
+      ctx.fillStyle = 'rgba(255, 65, 95, ' + state.hitFlash.toFixed(3) + ')';
+      ctx.fillRect(0, 0, CONFIG.DISPLAY_W, CONFIG.DISPLAY_H);
+    }
+    if (state.mode === 'title') renderTitleScreen();
+    else {
+      renderHUD(cam.camX, cam.camY, cam.zoom);
+      if (state.mode === 'paused') renderPauseOverlay();
+      else if (state.mode === 'gameover') renderGameOverOverlay();
+    }
+  }
+  /* -------------------- Keyboard & Touch Input Wiring -------------------- */
+  function setHeldKey(code, down) {
+    if (code === 'ArrowUp' || code === 'KeyW') input.up = down;
+    else if (code === 'ArrowDown' || code === 'KeyS') input.down = down;
+    else if (code === 'ArrowLeft' || code === 'KeyA') input.left = down;
+    else if (code === 'ArrowRight' || code === 'KeyD') input.right = down;
+  }
+  window.addEventListener('keydown', function (e) {
+    ensureAudio();
+    const code = e.code;
+    if (code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight' || code === 'Space') e.preventDefault();
+    if (e.repeat) return;
+    if (code === 'KeyM') { toggleMute(); return; }
+    if (code === 'KeyP' || code === 'Escape') { setPaused(state.mode === 'playing'); return; }
+    if (state.mode === 'title' || state.mode === 'gameover') {
+      if (code === 'Enter' || code === 'Space' || code === 'KeyR') startNewRun();
+      return;
+    }
+    if (state.mode === 'paused' && code === 'KeyR') { startNewRun(); return; }
+    setHeldKey(code, true);
+    if (state.mode === 'playing') {
+      if (code === 'Space' || code === 'KeyE') input.rewindQueued = true;
+      else if (code === 'KeyF') input.promiseQueued = true;
+    }
+  });
+  window.addEventListener('keyup', function (e) { setHeldKey(e.code, false); });
+  window.addEventListener('blur', function () { input.up = input.down = input.left = input.right = false; setPaused(true); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { input.up = input.down = input.left = input.right = false; setPaused(true); }
+  });
+
+  mainCanvas.addEventListener('pointerdown', function (e) {
+    ensureAudio();
+    if (e.pointerType === 'touch') document.body.classList.add('touch-active');
+    if (state.mode === 'title' || state.mode === 'gameover') { startNewRun(); return; }
+    if (state.mode === 'paused') { setPaused(false); return; }
+    const rect = mainCanvas.getBoundingClientRect();
+    const cx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * CONFIG.DISPLAY_W;
+    const cy = ((e.clientY - rect.top) / Math.max(1, rect.height)) * CONFIG.DISPLAY_H;
+    if (cy >= 100 && cy <= 130 && cx >= 750 && cx <= 855) toggleMute();
+    else if (cy >= 100 && cy <= 130 && cx > 855) setPaused(true);
+  });
+
+  const touchButtons = Array.prototype.slice.call(document.querySelectorAll('[data-key], [data-action]'));
+  function syncTouchButtons(e) {
+    document.body.classList.add('touch-active'); ensureAudio();
+    const held = { up: false, down: false, left: false, right: false };
+    for (let b = 0; b < touchButtons.length; b++) touchButtons[b].classList.remove('active');
+    for (let i = 0; i < e.touches.length; i++) {
+      const el = document.elementFromPoint(e.touches[i].clientX, e.touches[i].clientY);
+      const key = el ? el.getAttribute('data-key') : null;
+      if (key && Object.prototype.hasOwnProperty.call(held, key)) { held[key] = true; el.classList.add('active'); }
+    }
+    input.up = held.up; input.down = held.down; input.left = held.left; input.right = held.right;
+  }
+
+  for (let i = 0; i < touchButtons.length; i++) {
+    const btn = touchButtons[i];
+    btn.addEventListener('touchstart', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      const action = btn.getAttribute('data-action');
+      if (action === 'pause') setPaused(state.mode === 'playing');
+      else if (action === 'mute') toggleMute();
+      else if (state.mode === 'title' || state.mode === 'gameover') startNewRun();
+      else if (action === 'rewind' && state.mode === 'playing') { btn.classList.add('active'); input.rewindQueued = true; }
+      else if (action === 'promise' && state.mode === 'playing') { btn.classList.add('active'); input.promiseQueued = true; }
+      syncTouchButtons(e);
+    }, { passive: false });
+    btn.addEventListener('touchmove', function (e) { e.preventDefault(); syncTouchButtons(e); }, { passive: false });
+    btn.addEventListener('touchend', function (e) { e.preventDefault(); syncTouchButtons(e); }, { passive: false });
+    btn.addEventListener('touchcancel', function (e) { e.preventDefault(); syncTouchButtons(e); }, { passive: false });
+  }
+
+  /* -------------------- Main Loop -------------------- */
+  let lastTimeMs = 0, accumulator = 0, attractClock = 0;
+
+  function loop(nowMs) {
+    if (lastTimeMs === 0) lastTimeMs = nowMs;
+    const clampedDt = Math.min(Math.max(0, (nowMs - lastTimeMs) / 1000), CONFIG.MAX_FRAME_DT);
+    lastTimeMs = nowMs;
+    if (state.mode === 'playing') {
+      accumulator += clampedDt;
+      while (accumulator >= CONFIG.FIXED_DT) {
+        updateFixed(CONFIG.FIXED_DT);
+        accumulator -= CONFIG.FIXED_DT;
+        if (state.mode !== 'playing') { accumulator = 0; break; }
+      }
+    } else {
+      accumulator = 0; attractClock += clampedDt; silenceContinuousAudio();
+    }
+    renderFrame(attractClock);
+    window.requestAnimationFrame(loop);
+  }
+
+  renderFrame(0);
+  window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

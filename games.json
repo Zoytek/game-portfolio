@@ -1,5 +1,26 @@
 [
   {
+    "slug": "vault-of-glass",
+    "title": "Vault of Glass",
+    "description": "Race across an icy dusk salt flat as a rookie floor trader, diving tight hairpins with a 3-second rewind charm while managing sleepwalkers, public opinion, and civic promises coming due during a housing squeeze.",
+    "controls": [
+      "W/S or Up/Down: Gas / Brake",
+      "A/D or Left/Right: Steer",
+      "Space or E: Rewind 3s Charm",
+      "F: Make Civic Promise",
+      "P / Esc: Pause, M: Mute, R: Restart"
+    ],
+    "tags": [
+      "Racing",
+      "Time Trial",
+      "Pixel Art",
+      "Arcade"
+    ],
+    "preview": "preview.svg",
+    "accent": "#6ef7ff",
+    "updated": "2026-12-20"
+  },
+  {
     "slug": "the-frozen-harvest",
     "title": "The Frozen Harvest",
     "description": "You are a beekeeper in a desert of glass. Protect the central store of paper lanterns across 10 waves of giant gulls, collecting upgrades and cursed relics along the way.",

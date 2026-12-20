@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="duskBg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#191029"/>
+      <stop offset="55%" stop-color="#2a1c3f"/>
+      <stop offset="100%" stop-color="#3c2348"/>
+    </linearGradient>
+    <pattern id="saltGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <rect width="48" height="48" fill="none"/>
+      <path d="M48 0H0V48" fill="none" stroke="#452e5e" stroke-width="1" opacity="0.55"/>
+      <rect x="12" y="18" width="4" height="2" fill="#7c5694" opacity="0.5"/>
+      <rect x="34" y="36" width="3" height="2" fill="#b37aa3" opacity="0.45"/>
+    </pattern>
+  </defs>
+
+  <!-- Dusk Salt Flat -->
+  <rect width="1200" height="675" fill="url(#duskBg)"/>
+  <rect width="1200" height="675" fill="url(#saltGrid)"/>
+
+  <!-- Packed Frost Shortcut Bridge -->
+  <line x1="360" y1="470" x2="540" y2="335" stroke="#5b82b0" stroke-width="48" stroke-linecap="round"/>
+  <line x1="360" y1="470" x2="540" y2="335" stroke="#b9ebff" stroke-width="4" stroke-dasharray="10 10"/>
+
+  <!-- Icy Hairpin Track Ribbon -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 90 560 C 260 560, 390 520, 360 440 C 330 360, 170 290, 220 185 C 270 80, 480 120, 535 280 C 590 440, 820 490, 1130 320" stroke="#e08d79" stroke-width="126"/>
+    <path d="M 90 560 C 260 560, 390 520, 360 440 C 330 360, 170 290, 220 185 C 270 80, 480 120, 535 280 C 590 440, 820 490, 1130 320" stroke="#d8f3ff" stroke-width="112"/>
+    <path d="M 90 560 C 260 560, 390 520, 360 440 C 330 360, 170 290, 220 185 C 270 80, 480 120, 535 280 C 590 440, 820 490, 1130 320" stroke="#7bb4d9" stroke-width="100"/>
+    <path d="M 90 560 C 260 560, 390 520, 360 440 C 330 360, 170 290, 220 185 C 270 80, 480 120, 535 280 C 590 440, 820 490, 1130 320" stroke="#9fd3f0" stroke-width="58"/>
+    <path d="M 90 560 C 260 560, 390 520, 360 440 C 330 360, 170 290, 220 185 C 270 80, 480 120, 535 280 C 590 440, 820 490, 1130 320" stroke="#ffd6aa" stroke-opacity="0.35" stroke-width="8"/>
+  </g>
+
+  <!-- Active Checkpoint Gate at Hairpin Apex -->
+  <line x1="175" y1="150" x2="275" y2="220" stroke="#6ef7ff" stroke-width="8"/>
+  <rect x="167" y="142" width="16" height="16" fill="#6ef7ff"/>
+  <rect x="267" y="212" width="16" height="16" fill="#6ef7ff"/>
+
+  <!-- Gold Housing Relief Drop -->
+  <circle cx="885" cy="410" r="34" fill="none" stroke="#ffd166" stroke-width="5"/>
+  <rect x="875" y="400" width="20" height="20" fill="#ffd166"/>
+  <rect x="882" y="403" width="6" height="14" fill="#24150e"/>
+
+  <!-- Salt Crystal Spires -->
+  <g transform="translate(88, 170) scale(3)">
+    <rect x="4" y="14" width="14" height="5" fill="#120a20" opacity="0.55"/>
+    <rect x="3" y="9" width="10" height="10" fill="#4e3569"/>
+    <rect x="5" y="4" width="6" height="15" fill="#4e3569"/>
+    <rect x="7" y="1" width="3" height="18" fill="#4e3569"/>
+    <rect x="4" y="10" width="4" height="8" fill="#9c6ade"/>
+    <rect x="6" y="5" width="3" height="13" fill="#9c6ade"/>
+    <rect x="7" y="2" width="2" height="11" fill="#f4a9c7"/>
+  </g>
+  <g transform="translate(1030, 515) scale(3.5)">
+    <rect x="4" y="14" width="14" height="5" fill="#120a20" opacity="0.55"/>
+    <rect x="3" y="9" width="10" height="10" fill="#4e3569"/>
+    <rect x="5" y="4" width="6" height="15" fill="#4e3569"/>
+    <rect x="7" y="1" width="3" height="18" fill="#4e3569"/>
+    <rect x="4" y="10" width="4" height="8" fill="#9c6ade"/>
+    <rect x="6" y="5" width="3" height="13" fill="#9c6ade"/>
+    <rect x="7" y="2" width="2" height="11" fill="#f4a9c7"/>
+  </g>
+
+  <!-- Sleepwalker with Dusk Lantern -->
+  <g transform="translate(650, 355) scale(3.5)">
+    <circle cx="9" cy="7" r="9" fill="#ffd166" opacity="0.22"/>
+    <rect x="1" y="12" width="12" height="3" fill="#120a20" opacity="0.55"/>
+    <rect x="2" y="5" width="7" height="7" fill="#b9c6d8"/>
+    <rect x="3" y="5" width="5" height="5" fill="#dde7f2"/>
+    <rect x="4" y="1" width="4" height="4" fill="#f0c9a8"/>
+    <rect x="9" y="6" width="3" height="3" fill="#ffd166"/>
+  </g>
+
+  <!-- 3-Second Rewind Ghost Tether & Anchor -->
+  <line x1="358" y1="458" x2="262" y2="218" stroke="#6ef7ff" stroke-width="4" stroke-dasharray="10 10" opacity="0.8"/>
+  <g transform="translate(358, 458) rotate(-32) scale(3.6) translate(-10, -6)" opacity="0.85">
+    <rect x="1" y="2" width="17" height="8" fill="#6ef7ff" opacity="0.55"/>
+    <rect x="10" y="3" width="3" height="6" fill="#ffffff"/>
+    <rect x="3" y="5" width="13" height="2" fill="#ffffff"/>
+  </g>
+
+  <!-- Player Trader Coupe Drifting into Hairpin Gate -->
+  <g transform="translate(262, 218) rotate(-118) scale(3.8) translate(-10, -6)">
+    <polygon points="18,6 64,-12 64,24" fill="#fff2c3" opacity="0.18"/>
+    <rect x="2" y="0" width="4" height="2" fill="#140e20"/>
+    <rect x="13" y="0" width="4" height="2" fill="#140e20"/>
+    <rect x="2" y="10" width="4" height="2" fill="#140e20"/>
+    <rect x="13" y="10" width="4" height="2" fill="#140e20"/>
+    <rect x="1" y="2" width="17" height="8" fill="#d94e4e"/>
+    <rect x="2" y="3" width="15" height="6" fill="#f26b5b"/>
+    <rect x="3" y="5" width="14" height="2" fill="#ffd166"/>
+    <rect x="6" y="3" width="7" height="6" fill="#25334a"/>
+    <rect x="10" y="3" width="3" height="6" fill="#8be9fd"/>
+    <rect x="17" y="2" width="2" height="2" fill="#fff5cc"/>
+    <rect x="17" y="8" width="2" height="2" fill="#fff5cc"/>
+  </g>
+
+  <!-- Title Plate -->
+  <rect x="595" y="52" width="555" height="176" fill="#0d0917" fill-opacity="0.9" stroke="#6ef7ff" stroke-width="4"/>
+  <text x="872" y="124" fill="#6ef7ff" font-family="Courier New, monospace" font-weight="bold" font-size="54" text-anchor="middle">VAULT OF GLASS</text>
+  <text x="872" y="166" fill="#ffd166" font-family="Courier New, monospace" font-weight="bold" font-size="22" text-anchor="middle">DUSK SALT-FLAT TIME TRIALS</text>
+  <text x="872" y="202" fill="#52f296" font-family="Courier New, monospace" font-weight="bold" font-size="18" text-anchor="middle">REWIND 3S • PUBLIC OPINION • HOUSING SQUEEZE</text>
+</svg>
