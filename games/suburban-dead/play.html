@@ -374,6 +374,42 @@
       margin-bottom: 14px;
       min-height: 16px;
     }
+    .gfx-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      margin: 10px 0 14px;
+      flex-wrap: wrap;
+    }
+    .gfx-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      margin-right: 4px;
+    }
+    .gfx-btn {
+      padding: 5px 11px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(15, 23, 42, 0.65);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .gfx-btn:hover { border-color: rgba(255, 255, 255, 0.45); color: #fff; }
+    .gfx-btn.active {
+      background: rgba(56, 189, 248, 0.24);
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+    }
 
     @media (max-width: 768px) {
       #objective-panel { top: 10px; left: 10px; padding: 8px 10px; min-width: 195px; }
@@ -704,7 +740,8 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://unpkg.com/three@0.170.0/build/three.module.js"
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
       }
     }
   </script>
@@ -855,6 +892,13 @@
         <div><kbd>Esc</kbd> Pause &amp; Save</div>
       </div>
       <div id="save-summary" class="save-info"></div>
+      <div class="gfx-row">
+        <span class="gfx-label">Graphics:</span>
+        <button type="button" class="gfx-btn" data-gfx="low">Low</button>
+        <button type="button" class="gfx-btn" data-gfx="medium">Medium</button>
+        <button type="button" class="gfx-btn active" data-gfx="high">High</button>
+        <button type="button" class="gfx-btn" data-gfx="ultra">Ultra (SSR)</button>
+      </div>
       <div>
         <button id="btn-start" class="btn">New Survival</button>
         <button id="btn-continue" class="btn victory-btn hidden" style="margin-left:10px;">Continue Save</button>
@@ -869,6 +913,13 @@
       <h1>GAME PAUSED</h1>
       <p id="pause-subtitle" class="subtitle">The horde is still prowling Oakridge Crossroads. Ready to continue?</p>
       <div id="pause-save-msg" class="save-info"></div>
+      <div class="gfx-row">
+        <span class="gfx-label">Graphics:</span>
+        <button type="button" class="gfx-btn" data-gfx="low">Low</button>
+        <button type="button" class="gfx-btn" data-gfx="medium">Medium</button>
+        <button type="button" class="gfx-btn active" data-gfx="high">High</button>
+        <button type="button" class="gfx-btn" data-gfx="ultra">Ultra (SSR)</button>
+      </div>
       <div>
         <button id="btn-resume" class="btn">Resume</button>
         <button id="btn-save" class="btn victory-btn" style="margin-left:8px;">Save Progress</button>
@@ -906,6 +957,14 @@
 
   <script type="module">
     import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+    import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+    import { SSRPass } from 'three/addons/postprocessing/SSRPass.js';
+    import { SMAAPass } from 'three/addons/postprocessing/SMAAPass.js';
 
     // =========================================================================
     // CONFIG & CONSTANTS (20 ZOMBIES + ESCALATING DIFFICULTY)
@@ -916,6 +975,7 @@
     const PLAYER_RADIUS = 0.55;
     const SAVE_KEY = 'suburban_dead_save_v2';
     const HIGHSCORE_KEY = 'suburban_dead_highscore_v2';
+    const GRAPHICS_KEY = 'suburban_dead_gfx_v1';
 
     const WEAPON_CONFIG = {
       pistol: {
@@ -1644,6 +1704,240 @@
     camera.rotation.order = 'YXZ';
     scene.add(camera);
 
+    // =========================================================================
+    // POST-PROCESSING PIPELINE (BLOOM, HUE/SATURATION GRADE, GTAO, SSR, SMAA)
+    // =========================================================================
+    const ColorGradeShader = {
+      uniforms: {
+        tDiffuse:    { value: null },
+        uTime:       { value: 0 },
+        uHue:        { value: -0.015 },
+        uSaturation: { value: 0.14 },
+        uContrast:   { value: 1.07 },
+        uGrain:      { value: 0.032 },
+        uChromatic:  { value: 0.0012 }
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        uniform float uHue;
+        uniform float uSaturation;
+        uniform float uContrast;
+        uniform float uGrain;
+        uniform float uChromatic;
+        varying vec2 vUv;
+
+        vec3 applyHue(vec3 col, float angle) {
+          const vec3 k = vec3(0.57735);
+          float c = cos(angle);
+          return col * c + cross(k, col) * sin(angle) + k * dot(k, col) * (1.0 - c);
+        }
+
+        float hash12(vec2 p) {
+          vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+          p3 += dot(p3, p3.yzx + 33.33);
+          return fract((p3.x + p3.y) * p3.z);
+        }
+
+        void main() {
+          vec2 dir = vUv - 0.5;
+          float dist = length(dir);
+          vec2 ca = dir * dist * uChromatic;
+
+          float r = texture2D(tDiffuse, vUv + ca).r;
+          float g = texture2D(tDiffuse, vUv).g;
+          float b = texture2D(tDiffuse, vUv - ca).b;
+          vec3 col = vec3(r, g, b);
+
+          // Hue shift
+          col = applyHue(col, uHue);
+
+          // Saturation boost
+          float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+          col = mix(vec3(luma), col, 1.0 + uSaturation);
+
+          // Split-tone survival-horror grade (cool moonlit shadows, warm amber highlights)
+          vec3 shadowTint = vec3(0.92, 0.97, 1.08);
+          vec3 highlightTint = vec3(1.05, 1.01, 0.95);
+          col *= mix(shadowTint, highlightTint, smoothstep(0.08, 0.75, luma));
+
+          // Filmic contrast
+          col = (col - 0.5) * uContrast + 0.5;
+
+          // Subtle animated film grain to prevent night-sky banding
+          float grain = (hash12(vUv * 512.0 + fract(uTime * 17.3)) - 0.5) * uGrain;
+          col += grain;
+
+          gl_FragColor = vec4(max(col, 0.0), 1.0);
+        }
+      `
+    };
+
+    const PostFX = (() => {
+      let preset = 'high';
+      try {
+        const saved = localStorage.getItem(GRAPHICS_KEY);
+        if (saved && ['low', 'medium', 'high', 'ultra'].includes(saved)) preset = saved;
+      } catch (e) {}
+
+      let composer = null;
+      let renderPass = null;
+      let gtaoPass = null;
+      let ssrPass = null;
+      let bloomPass = null;
+      let gradePass = null;
+      let outputPass = null;
+      let smaaPass = null;
+      const ssrSelects = [];
+      let initialized = false;
+
+      function initComposer() {
+        if (initialized) return;
+        initialized = true;
+        try {
+          const w = window.innerWidth, h = window.innerHeight;
+          const rt = new THREE.WebGLRenderTarget(w, h, {
+            type: THREE.HalfFloatType,
+            minFilter: THREE.LinearFilter,
+            magFilter: THREE.LinearFilter
+          });
+          composer = new EffectComposer(renderer, rt);
+          composer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+          composer.setSize(w, h);
+
+          renderPass = new RenderPass(scene, camera);
+          composer.addPass(renderPass);
+
+          // Screen-Space Ambient Occlusion (half-res contact shadows)
+          try {
+            gtaoPass = new GTAOPass(scene, camera, w, h);
+            gtaoPass.output = GTAOPass.OUTPUT.Default;
+            gtaoPass.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.8, thickness: 0.65, scale: 1.05, samples: 12 });
+            gtaoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, radiusExponent: 1, rings: 2, samples: 8 });
+            gtaoPass.enabled = false;
+            composer.addPass(gtaoPass);
+          } catch (e) { gtaoPass = null; }
+
+          // Screen-Space Reflections (road & puddle reflections on Ultra)
+          try {
+            ssrPass = new SSRPass({
+              renderer,
+              scene,
+              camera,
+              width: w,
+              height: h,
+              groundReflector: null,
+              selects: ssrSelects
+            });
+            ssrPass.maxDistance = 18;
+            ssrPass.thickness = 0.022;
+            ssrPass.opacity = 0.48;
+            ssrPass.fresnel = true;
+            ssrPass.distanceAttenuation = true;
+            ssrPass.enabled = false;
+            composer.addPass(ssrPass);
+          } catch (e) { ssrPass = null; }
+
+          // Selective HDR Bloom
+          bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.42, 0.55, 0.84);
+          composer.addPass(bloomPass);
+
+          // Unified Hue/Saturation/Contrast/Film Grain/Chromatic Aberration
+          gradePass = new ShaderPass(ColorGradeShader);
+          composer.addPass(gradePass);
+
+          // Tone Mapping & sRGB Output
+          outputPass = new OutputPass();
+          composer.addPass(outputPass);
+
+          // Subpixel Morphological Anti-Aliasing (Ultra)
+          try {
+            smaaPass = new SMAAPass(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+            smaaPass.enabled = false;
+            composer.addPass(smaaPass);
+          } catch (e) { smaaPass = null; }
+        } catch (e) {
+          composer = null;
+        }
+      }
+
+      function applyPreset(nextPreset) {
+        preset = ['low', 'medium', 'high', 'ultra'].includes(nextPreset) ? nextPreset : 'high';
+        try { localStorage.setItem(GRAPHICS_KEY, preset); } catch (e) {}
+
+        if (preset !== 'low') initComposer();
+
+        const useVSM = preset === 'high' || preset === 'ultra';
+        renderer.shadowMap.type = useVSM ? THREE.VSMShadowMap : THREE.PCFSoftShadowMap;
+        renderer.shadowMap.needsUpdate = true;
+
+        if (typeof moonLight !== 'undefined') {
+          const mapSz = preset === 'low' ? 1024 : 2048;
+          if (moonLight.shadow.mapSize.width !== mapSz) {
+            moonLight.shadow.mapSize.set(mapSz, mapSz);
+            if (moonLight.shadow.map) { moonLight.shadow.map.dispose(); moonLight.shadow.map = null; }
+          }
+          moonLight.shadow.radius = useVSM ? 3.5 : 2.0;
+          moonLight.shadow.blurSamples = useVSM ? 10 : 6;
+        }
+
+        if (composer) {
+          if (gtaoPass) gtaoPass.enabled = (preset === 'high' || preset === 'ultra');
+          if (ssrPass) ssrPass.enabled = (preset === 'ultra' && ssrSelects.length > 0);
+          if (bloomPass) {
+            bloomPass.enabled = (preset !== 'low');
+            bloomPass.strength = preset === 'ultra' ? 0.48 : 0.40;
+          }
+          if (gradePass) gradePass.enabled = (preset !== 'low');
+          if (smaaPass) smaaPass.enabled = (preset === 'ultra');
+        }
+
+        // Sync UI buttons if present
+        document.querySelectorAll('.gfx-btn').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.gfx === preset);
+        });
+      }
+
+      return {
+        getPreset: () => preset,
+        setPreset: applyPreset,
+        setSSRSelects(meshes) {
+          ssrSelects.length = 0;
+          for (const m of meshes) ssrSelects.push(m);
+          if (ssrPass) {
+            ssrPass.selects = ssrSelects;
+            ssrPass.enabled = (preset === 'ultra' && ssrSelects.length > 0);
+          }
+        },
+        resize(w, h) {
+          if (!composer) return;
+          composer.setSize(w, h);
+          if (bloomPass) bloomPass.setSize(w, h);
+          if (gtaoPass) gtaoPass.setSize(w, h);
+          if (ssrPass) ssrPass.setSize(w, h);
+          if (smaaPass) smaaPass.setSize(w * renderer.getPixelRatio(), h * renderer.getPixelRatio());
+        },
+        render(time, chromaticBoost = 0) {
+          if (preset === 'low' || !composer) {
+            renderer.render(scene, camera);
+            return;
+          }
+          if (gradePass) {
+            gradePass.uniforms.uTime.value = time;
+            gradePass.uniforms.uChromatic.value = 0.0011 + chromaticBoost;
+          }
+          composer.render();
+        }
+      };
+    })();
+
     function buildEnvironmentMap() {
       const pmrem = new THREE.PMREMGenerator(renderer);
       const envScene = new THREE.Scene();
@@ -1721,18 +2015,70 @@
     scene.add(new THREE.HemisphereLight(0x5276b8, 0x18241a, 0.62));
 
     const moonLight = new THREE.DirectionalLight(0xa4c6ff, 0.98);
-    moonLight.position.set(35, 58, -30);
+    const MOON_OFFSET = new THREE.Vector3(24, 42, -20);
+    moonLight.position.copy(MOON_OFFSET);
     moonLight.castShadow = true;
     moonLight.shadow.mapSize.width = 2048;
     moonLight.shadow.mapSize.height = 2048;
-    moonLight.shadow.camera.near = 10;
-    moonLight.shadow.camera.far = 150;
-    const sd = 58;
-    moonLight.shadow.camera.left = -sd; moonLight.shadow.camera.right = sd;
-    moonLight.shadow.camera.top = sd;   moonLight.shadow.camera.bottom = -sd;
-    moonLight.shadow.bias = -0.0003;
-    moonLight.shadow.normalBias = 0.035;
+    moonLight.shadow.camera.near = 6;
+    moonLight.shadow.camera.far = 110;
+    const SHADOW_FRUSTUM_HALF = 22;
+    moonLight.shadow.camera.left = -SHADOW_FRUSTUM_HALF; moonLight.shadow.camera.right = SHADOW_FRUSTUM_HALF;
+    moonLight.shadow.camera.top = SHADOW_FRUSTUM_HALF;   moonLight.shadow.camera.bottom = -SHADOW_FRUSTUM_HALF;
+    moonLight.shadow.bias = -0.0004;
+    moonLight.shadow.normalBias = 0.032;
+    moonLight.shadow.radius = 3.5;
+    moonLight.shadow.blurSamples = 10;
     scene.add(moonLight);
+    scene.add(moonLight.target);
+
+    function updateMoonShadowFocus(cx, cz) {
+      // Snap shadow camera center to world-space texel grid to prevent shadow edge swimming
+      const texelSize = (SHADOW_FRUSTUM_HALF * 2) / moonLight.shadow.mapSize.width;
+      const sx = Math.round(cx / texelSize) * texelSize;
+      const sz = Math.round(cz / texelSize) * texelSize;
+      moonLight.target.position.set(sx, 0, sz);
+      moonLight.position.set(sx + MOON_OFFSET.x, MOON_OFFSET.y, sz + MOON_OFFSET.z);
+    }
+
+    // Soft Fresnel-faded Volumetric Light Cone Shader (flashlight & streetlamps)
+    function createVolumetricConeMat(colorHex, maxAlpha = 0.14) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Color(colorHex) },
+          uAlpha: { value: maxAlpha }
+        },
+        vertexShader: `
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          void main() {
+            vUv = uv;
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormalView = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 uColor;
+          uniform float uAlpha;
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          void main() {
+            float edge = pow(abs(dot(vNormalView, vViewDir)), 1.6);
+            float verticalFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.12, vUv.y);
+            float alpha = edge * verticalFade * uAlpha;
+            gl_FragColor = vec4(uColor, alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide
+      });
+    }
 
     const moonMesh = new THREE.Mesh(new THREE.SphereGeometry(4.6, 20, 20), new THREE.MeshBasicMaterial({ color: 0xfff6dc, fog: false }));
     moonMesh.position.set(62, 72, -68);
@@ -1757,6 +2103,14 @@
     camera.add(flashTarget);
     flashlight.target = flashTarget;
     camera.add(flashlight);
+
+    // Subtle volumetric mist shaft for the player's flashlight
+    const flashlightConeGeo = new THREE.ConeGeometry(2.6, 15, 20, 1, true);
+    flashlightConeGeo.translate(0, -7.5, 0);
+    flashlightConeGeo.rotateX(Math.PI / 2);
+    const flashlightCone = new THREE.Mesh(flashlightConeGeo, createVolumetricConeMat(0xffecc2, 0.055));
+    flashlightCone.position.set(0.18, -0.1, -0.45);
+    camera.add(flashlightCone);
 
     // =========================================================================
     // HIGH-DETAIL PROCEDURAL PBR TEXTURE FACTORY (ALBEDO + SOBEL NORMAL + CACHE)
@@ -1824,6 +2178,23 @@
         return finalize(nc, repX, repY, false);
       }
 
+      // Procedural PBR Roughness Map derived from height map (crevices rougher, raised surfaces slightly glossier)
+      function heightToRoughness(heightCanvas, minR = 0.52, maxR = 0.96, repX = 1, repY = 1) {
+        const w = heightCanvas.width, h = heightCanvas.height;
+        const src = heightCanvas.getContext('2d').getImageData(0, 0, w, h).data;
+        const [rc, rctx] = makeCanvas(w, h);
+        const dst = rctx.createImageData(w, h);
+        const out = dst.data;
+        for (let i = 0; i < src.length; i += 4) {
+          const hv = src[i] / 255;
+          const rv = Math.floor((maxR - hv * (maxR - minR)) * 255);
+          out[i] = out[i + 1] = out[i + 2] = rv;
+          out[i + 3] = 255;
+        }
+        rctx.putImageData(dst, 0, 0);
+        return finalize(rc, repX, repY, false);
+      }
+
       function grass() {
         const [c, ctx] = makeCanvas(512, 512);
         const [h, hctx] = makeCanvas(512, 512);
@@ -1848,7 +2219,7 @@
           hctx.strokeStyle = `rgb(${hv},${hv},${hv})`;
           hctx.beginPath(); hctx.moveTo(x, y); hctx.lineTo(x + Math.sin(ang) * len, y - len); hctx.stroke();
         }
-        return { map: finalize(c, 28, 28, true), normalMap: heightToNormal(h, 2.2, 28, 28) };
+        return { map: finalize(c, 28, 28, true), normalMap: heightToNormal(h, 2.2, 28, 28), roughnessMap: heightToRoughness(h, 0.72, 0.98, 28, 28) };
       }
 
       function asphalt(repX, repY) {
@@ -1915,7 +2286,7 @@
           hctx.beginPath(); hctx.moveTo(p, 0); hctx.lineTo(p, 512); hctx.stroke();
           hctx.beginPath(); hctx.moveTo(0, p); hctx.lineTo(512, p); hctx.stroke();
         }
-        return { map: finalize(c, repX, repY, true), normalMap: heightToNormal(h, 2.0, repX, repY) };
+        return { map: finalize(c, repX, repY, true), normalMap: heightToNormal(h, 2.0, repX, repY), roughnessMap: heightToRoughness(h, 0.62, 0.96, repX, repY) };
       }
 
       function siding(hexColor) {
@@ -1950,7 +2321,7 @@
         grime.addColorStop(1, 'rgba(20,24,18,0.32)');
         ctx.fillStyle = grime; ctx.fillRect(0, 410, 512, 102);
 
-        return { map: finalize(c, 2, 1.4, true), normalMap: heightToNormal(h, 2.8, 2, 1.4) };
+        return { map: finalize(c, 2, 1.4, true), normalMap: heightToNormal(h, 2.8, 2, 1.4), roughnessMap: heightToRoughness(h, 0.58, 0.94, 2, 1.4) };
         });
       }
 
@@ -1996,7 +2367,7 @@
             hctx.fillStyle = '#181818'; hctx.fillRect(x, y + rh - 3, cw, 3);
           }
         }
-        return { map: finalize(c, 3, 2, true), normalMap: heightToNormal(h, 2.8, 3, 2) };
+        return { map: finalize(c, 3, 2, true), normalMap: heightToNormal(h, 2.8, 3, 2), roughnessMap: heightToRoughness(h, 0.68, 0.98, 3, 2) };
         });
       }
 
@@ -2221,37 +2592,37 @@
     function keepGeo(g) { SHARED_GEOS.add(g); return g; }
 
     const WMAT = {
-      ground:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.grass.map, normalMap: TEX.grass.normalMap, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.94 })),
-      roadNS:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.roadNS.map, normalMap: TEX.roadNS.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: TEX.roadNS.roughnessMap, roughness: 0.85, metalness: 0.08 })),
-      roadEW:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.roadEW.map, normalMap: TEX.roadEW.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: TEX.roadEW.roughnessMap, roughness: 0.85, metalness: 0.08 })),
+      ground:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.grass.map, normalMap: TEX.grass.normalMap, roughnessMap: TEX.grass.roughnessMap, normalScale: new THREE.Vector2(1.1, 1.1), roughness: 0.95 })),
+      roadNS:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.roadNS.map, normalMap: TEX.roadNS.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: TEX.roadNS.roughnessMap, roughness: 0.82, metalness: 0.1 })),
+      roadEW:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.roadEW.map, normalMap: TEX.roadEW.normalMap, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: TEX.roadEW.roughnessMap, roughness: 0.82, metalness: 0.1 })),
       dash:     keepMat(new THREE.MeshStandardMaterial({ color: 0xc99c2e, roughness: 0.8 })),
-      walk:     keepMat(new THREE.MeshStandardMaterial({ map: TEX.sidewalk.map, normalMap: TEX.sidewalk.normalMap, roughness: 0.88 })),
+      walk:     keepMat(new THREE.MeshStandardMaterial({ map: TEX.sidewalk.map, normalMap: TEX.sidewalk.normalMap, roughnessMap: TEX.sidewalk.roughnessMap, roughness: 0.9 })),
       fence:    keepMat(new THREE.MeshStandardMaterial({ map: TEX.fence.map, normalMap: TEX.fence.normalMap, roughness: 0.9 })),
-      drive:    keepMat(new THREE.MeshStandardMaterial({ map: TEX.driveway.map, normalMap: TEX.driveway.normalMap, roughness: 0.88 })),
+      drive:    keepMat(new THREE.MeshStandardMaterial({ map: TEX.driveway.map, normalMap: TEX.driveway.normalMap, roughnessMap: TEX.driveway.roughnessMap, roughness: 0.9 })),
       trim:     keepMat(new THREE.MeshStandardMaterial({ color: 0xdbe0e6, roughness: 0.72 })),
-      brick:    keepMat(new THREE.MeshStandardMaterial({ map: TEX.brick.map, normalMap: TEX.brick.normalMap, roughness: 0.9 })),
+      brick:    keepMat(new THREE.MeshStandardMaterial({ map: TEX.brick.map, normalMap: TEX.brick.normalMap, roughnessMap: TEX.brick.roughnessMap, roughness: 0.92 })),
       foliage:  keepMat(new THREE.MeshStandardMaterial({ map: TEX.foliage.map, normalMap: TEX.foliage.normalMap, roughness: 0.9 })),
       bark:     keepMat(new THREE.MeshStandardMaterial({ map: TEX.bark.map, normalMap: TEX.bark.normalMap, roughness: 0.94 })),
       walnut:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.walnut.map, normalMap: TEX.walnut.normalMap, roughness: 0.72 })),
-      sconce:   keepMat(new THREE.MeshBasicMaterial({ color: 0xffd584 })),
+      sconce:   keepMat(new THREE.MeshStandardMaterial({ color: 0xffd584, emissive: 0xffc66d, emissiveIntensity: 2.1, roughness: 0.2 })),
       garage:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.garage.map, normalMap: TEX.garage.normalMap, roughness: 0.62, metalness: 0.2 })),
-      winLit:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.winLit, emissiveMap: TEX.winLit, emissive: 0xffb347, emissiveIntensity: 0.75, roughness: 0.2 })),
+      winLit:   keepMat(new THREE.MeshStandardMaterial({ map: TEX.winLit, emissiveMap: TEX.winLit, emissive: 0xffb347, emissiveIntensity: 1.45, roughness: 0.2 })),
       winDark:  keepMat(new THREE.MeshStandardMaterial({ map: TEX.winDark, roughness: 0.12, metalness: 0.75 })),
       carGlass: keepMat(new THREE.MeshStandardMaterial({ color: 0x0f1824, roughness: 0.06, metalness: 0.9 })),
       carBump:  keepMat(new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.55, metalness: 0.3 })),
       carTire:  keepMat(new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.92 })),
       carRim:   keepMat(new THREE.MeshStandardMaterial({ color: 0xc2ccd6, roughness: 0.22, metalness: 0.88 })),
-      carHead:  keepMat(new THREE.MeshBasicMaterial({ color: 0xfff3c4 })),
-      carTail:  keepMat(new THREE.MeshBasicMaterial({ color: 0xd92626 })),
+      carHead:  keepMat(new THREE.MeshStandardMaterial({ color: 0xfff3c4, emissive: 0xfff0b8, emissiveIntensity: 2.4, roughness: 0.1 })),
+      carTail:  keepMat(new THREE.MeshStandardMaterial({ color: 0xd92626, emissive: 0xff2222, emissiveIntensity: 2.2, roughness: 0.15 })),
       lampMet:  keepMat(new THREE.MeshStandardMaterial({ map: TEX.gunSteel.map, normalMap: TEX.gunSteel.normalMap, roughness: 0.4, metalness: 0.75 })),
       zBoot:    keepMat(new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: 0.85 })),
       zSocket:  keepMat(new THREE.MeshBasicMaterial({ color: 0x0c080a })),
       zEyes: {
-        shambler: keepMat(new THREE.MeshBasicMaterial({ color: ARCHETYPES.shambler.eyeColor })),
-        runner:   keepMat(new THREE.MeshBasicMaterial({ color: ARCHETYPES.runner.eyeColor })),
-        spitter:  keepMat(new THREE.MeshBasicMaterial({ color: ARCHETYPES.spitter.eyeColor })),
-        brute:    keepMat(new THREE.MeshBasicMaterial({ color: ARCHETYPES.brute.eyeColor })),
-        boss:     keepMat(new THREE.MeshBasicMaterial({ color: ARCHETYPES.boss.eyeColor }))
+        shambler: keepMat(new THREE.MeshStandardMaterial({ color: ARCHETYPES.shambler.eyeColor, emissive: ARCHETYPES.shambler.eyeColor, emissiveIntensity: 2.1, roughness: 0.2 })),
+        runner:   keepMat(new THREE.MeshStandardMaterial({ color: ARCHETYPES.runner.eyeColor, emissive: ARCHETYPES.runner.eyeColor, emissiveIntensity: 2.3, roughness: 0.2 })),
+        spitter:  keepMat(new THREE.MeshStandardMaterial({ color: ARCHETYPES.spitter.eyeColor, emissive: ARCHETYPES.spitter.eyeColor, emissiveIntensity: 2.5, roughness: 0.2 })),
+        brute:    keepMat(new THREE.MeshStandardMaterial({ color: ARCHETYPES.brute.eyeColor, emissive: ARCHETYPES.brute.eyeColor, emissiveIntensity: 2.2, roughness: 0.2 })),
+        boss:     keepMat(new THREE.MeshStandardMaterial({ color: ARCHETYPES.boss.eyeColor, emissive: ARCHETYPES.boss.eyeColor, emissiveIntensity: 2.8, roughness: 0.2 }))
       }
     };
 
@@ -2672,6 +3043,7 @@
       worldGroup.add(ground);
       shootableWorld.push(ground);
 
+      const ssrTargets = [];
       def.roads.forEach((rd, rIdx) => {
         minimapRoads.push(rd);
         if (rd.type === 'circle') {
@@ -2680,12 +3052,14 @@
           disc.receiveShadow = true;
           worldGroup.add(disc);
           shootableWorld.push(disc);
+          ssrTargets.push(disc);
         } else {
           const mesh = new THREE.Mesh(new THREE.BoxGeometry(rd.w, 0.06, rd.d), rd.tex === 'ew' ? WMAT.roadEW : WMAT.roadNS);
           mesh.position.set(rd.x, 0.03 + rIdx * 0.004, rd.z);
           mesh.receiveShadow = true;
           worldGroup.add(mesh);
           shootableWorld.push(mesh);
+          ssrTargets.push(mesh);
 
           if (rd.tex === 'ns') {
             for (let p = rd.z - rd.d / 2 + 4; p <= rd.z + rd.d / 2 - 4; p += 5) {
@@ -2745,8 +3119,10 @@
         puddle.scale.set(0.75 + Math.random() * 0.9, 0.7 + Math.random() * 0.8, 1);
         puddle.position.set(px, 0.078, pz);
         worldGroup.add(puddle);
+        ssrTargets.push(puddle);
       }
 
+      PostFX.setSSRSelects(ssrTargets);
       NavGrid.rebuild();
       return def;
     }
@@ -3162,9 +3538,17 @@
       const hood = new THREE.Mesh(LAMP_GEO.hood, WMAT.lampMet);
       hood.position.set(1.35, 6.1, 0); lamp.add(hood);
 
-      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffd27d });
+      const bulbMat = new THREE.MeshStandardMaterial({ color: 0xffd27d, emissive: 0xffc460, emissiveIntensity: 2.6, roughness: 0.15 });
       const bulb = new THREE.Mesh(LAMP_GEO.bulb, bulbMat);
       bulb.position.set(1.35, 5.95, 0); lamp.add(bulb);
+
+      // Volumetric misty amber light shaft under streetlamp
+      const volCone = new THREE.Mesh(
+        new THREE.ConeGeometry(2.8, 5.8, 16, 1, true),
+        createVolumetricConeMat(0xffc066, 0.12)
+      );
+      volCone.position.set(1.35, 3.0, 0);
+      lamp.add(volCone);
 
       const haloMat = new THREE.SpriteMaterial({
         map: lampGlowTex, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false
@@ -4585,6 +4969,7 @@
     function toggleFlashlight() {
       state.flashlightOn = !state.flashlightOn;
       flashlight.visible = state.flashlightOn;
+      flashlightCone.visible = state.flashlightOn;
       sound.playFlashlightClick();
       flashlightIndEl.textContent = `[F] FLASHLIGHT: ${state.flashlightOn ? 'ON' : 'OFF'}`;
       flashlightIndEl.style.color = state.flashlightOn ? '#fde68a' : '#64748b';
@@ -4810,6 +5195,7 @@
       state.staminaRegenDelay = 0;
       state.flashlightOn = true;
       flashlight.visible = true;
+      flashlightCone.visible = true;
       flashlightIndEl.textContent = '[F] FLASHLIGHT: ON';
       flashlightIndEl.style.color = '#fde68a';
 
@@ -5343,10 +5729,18 @@
 
     document.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
+    document.querySelectorAll('.gfx-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.currentTarget.blur();
+        PostFX.setPreset(btn.dataset.gfx);
+      });
+    });
+
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight;
       camera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
+      PostFX.resize(window.innerWidth, window.innerHeight);
     });
 
     // =========================================================================
@@ -5850,9 +6244,14 @@
         camera.lookAt(0, 2, 0);
       }
 
-      renderer.render(scene, camera);
+      // Keep high-res soft shadow frustum centered on player/camera
+      updateMoonShadowFocus(camera.position.x, camera.position.z);
+
+      const chromaticBoost = state.cameraShake * 0.035 + state.vignetteAlpha * 0.008;
+      PostFX.render(state.elapsedTime, chromaticBoost);
     }
 
+    PostFX.setPreset(PostFX.getPreset());
     resetGame();
     requestAnimationFrame(animate);
   </script>
