@@ -1,5 +1,28 @@
 [
   {
+    "slug": "ice-cave-escape",
+    "title": "Ice Cave Escape",
+    "description": "Descend through 5 frozen caverns in this 3D isometric retro action-platformer. Dodge falling icicles, blast cave bats with 360-degree aim, and defeat each cavern's frost boss to escape.",
+    "controls": [
+      "A / D or Arrows: Move",
+      "Space / W / Up: Jump",
+      "Click / J / Z: Shoot Pistol",
+      "Mouse: Aim 360\u00b0",
+      "P / Esc: Pause",
+      "R: Quick Restart",
+      "M / N: Mute Music / SFX"
+    ],
+    "tags": [
+      "Action",
+      "Platformer",
+      "3D",
+      "Retro"
+    ],
+    "preview": "preview.svg",
+    "accent": "#4be1ff",
+    "updated": "2026-12-20"
+  },
+  {
     "slug": "dino-jump",
     "title": "Dino Jump: Neon Edition",
     "description": "Cyberpunk endless runner with variable-height jumping, ducking under neon birds, and Shield, Slow-Mo, and Double-Jump power-ups\u2014now with mobile on-screen controls.",

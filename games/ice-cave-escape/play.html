@@ -1,0 +1,2194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ice Cave Escape</title>
+<style>
+  :root {
+    --bg: #050a14;
+    --panel: rgba(8, 18, 34, 0.88);
+    --border: #4be1ff;
+    --accent: #7cf6ff;
+    --warn: #ff5c77;
+    --gold: #ffd866;
+    --text: #eef9ff;
+    --muted: #9bc4dc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #02050b; color: var(--text);
+    font-family: "Courier New", Courier, monospace;
+    font-size: 16px;
+  }
+  #crt-frame {
+    position: relative; width: 100vw; height: 100vh;
+    overflow: hidden; background: var(--bg);
+    border-radius: 18px;
+    box-shadow: inset 0 0 80px rgba(0, 0, 0, 0.85), inset 0 0 18px rgba(75, 225, 255, 0.14);
+  }
+  #canvas-wrap {
+    position: absolute; inset: 0;
+    transform: scale(1.012);
+    filter: contrast(1.06) saturate(1.08);
+  }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  /* Subtle retro CRT scanlines & curvature vignette */
+  #crt-scanlines {
+    pointer-events: none; position: absolute; inset: 0; z-index: 20;
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.16) 3px,
+        rgba(0, 0, 0, 0.16) 4px
+      ),
+      radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(0,0,0,0.52) 100%);
+    border-radius: 18px;
+  }
+  #damage-flash {
+    pointer-events: none; position: absolute; inset: 0; z-index: 15;
+    background: radial-gradient(circle, rgba(255,60,90,0) 40%, rgba(255,50,80,0.45) 100%);
+    opacity: 0; transition: opacity 0.08s linear;
+  }
+  /* HUD */
+  #hud {
+    position: absolute; top: 14px; left: 16px; right: 16px; z-index: 10;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 12px; pointer-events: none;
+    text-shadow: 0 0 8px rgba(75, 225, 255, 0.45), 0 2px 3px rgba(0, 0, 0, 0.9);
+  }
+  .hud-group {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    background: rgba(6, 14, 28, 0.72); border: 1px solid rgba(75, 225, 255, 0.4);
+    border-radius: 8px; padding: 8px 14px;
+  }
+  .hud-stat { font-size: 17px; font-weight: bold; letter-spacing: 0.5px; }
+  .hud-label { color: var(--muted); font-size: 14px; margin-right: 4px; }
+  #hearts { color: var(--warn); font-size: 20px; letter-spacing: 2px; }
+  .hud-controls { pointer-events: auto; display: flex; gap: 8px; }
+  .icon-btn {
+    background: rgba(10, 24, 46, 0.85); color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 11px; font-family: inherit; font-size: 16px; font-weight: bold;
+    cursor: pointer; transition: background 0.12s, transform 0.08s;
+  }
+  .icon-btn:hover { background: rgba(40, 105, 145, 0.65); }
+  .icon-btn:active { transform: scale(0.96); }
+  .icon-btn.muted { opacity: 0.55; border-color: #6b889c; color: var(--muted); }
+  /* Hint banner & Boss bar */
+  #hint-banner {
+    position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
+    z-index: 10; pointer-events: none;
+    background: rgba(6, 16, 32, 0.82); border: 1px solid rgba(124, 246, 255, 0.55);
+    border-radius: 8px; padding: 8px 18px; font-size: 17px; font-weight: bold;
+    color: var(--accent); text-align: center; opacity: 0; transition: opacity 0.25s;
+    text-shadow: 0 1px 4px #000;
+  }
+  #boss-hud {
+    position: absolute; bottom: 22px; left: 50%; transform: translateX(-50%);
+    width: min(560px, 88vw); z-index: 10; pointer-events: none;
+    background: rgba(8, 16, 30, 0.86); border: 2px solid var(--warn);
+    border-radius: 10px; padding: 10px 14px; display: none;
+  }
+  #boss-name {
+    font-size: 17px; font-weight: bold; color: #ffb3c1; margin-bottom: 6px;
+    display: flex; justify-content: space-between;
+  }
+  #boss-bar-bg {
+    width: 100%; height: 14px; background: #1d1020; border-radius: 6px; overflow: hidden;
+    border: 1px solid rgba(255, 92, 119, 0.5);
+  }
+  #boss-bar-fill {
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, #ff335c, #ff8566);
+    transition: width 0.08s linear;
+  }
+  /* Overlays */
+  .overlay {
+    position: absolute; inset: 0; z-index: 18;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(3, 8, 18, 0.78); padding: 20px;
+  }
+  .overlay.active { display: flex; }
+  .card {
+    width: min(640px, 94vw); background: var(--panel);
+    border: 2px solid var(--border); border-radius: 14px;
+    padding: 26px 28px; text-align: center;
+    box-shadow: 0 0 36px rgba(75, 225, 255, 0.22);
+  }
+  .card h1 {
+    font-size: 36px; color: var(--accent); letter-spacing: 2px; margin-bottom: 8px;
+    text-shadow: 0 0 14px rgba(124, 246, 255, 0.6);
+  }
+  .card h2 {
+    font-size: 28px; color: var(--accent); margin-bottom: 12px;
+    text-shadow: 0 0 10px rgba(124, 246, 255, 0.5);
+  }
+  .subtitle { color: var(--muted); font-size: 17px; margin-bottom: 18px; line-height: 1.45; }
+  .keys-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 16px; text-align: left; margin: 16px 0 22px;
+    background: rgba(4, 11, 22, 0.75); padding: 14px 16px;
+    border-radius: 10px; border: 1px solid rgba(75, 225, 255, 0.25);
+  }
+  .key-row { font-size: 16px; color: var(--text); display: flex; align-items: center; gap: 8px; }
+  kbd {
+    display: inline-block; padding: 2px 7px; font-family: inherit; font-size: 15px;
+    font-weight: bold; color: #05111f; background: var(--accent);
+    border-radius: 4px; box-shadow: 0 2px 0 #1f7b99;
+  }
+  .btn-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-top: 12px; }
+  .btn {
+    background: linear-gradient(180deg, #56e4ff, #1ca3cc);
+    color: #031320; border: none; border-radius: 8px;
+    padding: 12px 26px; font-family: inherit; font-size: 18px; font-weight: bold;
+    cursor: pointer; letter-spacing: 1px;
+    box-shadow: 0 4px 0 #0d5873, 0 0 18px rgba(75, 225, 255, 0.35);
+    transition: transform 0.08s, filter 0.12s;
+  }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:active { transform: translateY(2px); }
+  .btn.secondary {
+    background: rgba(14, 34, 60, 0.9); color: var(--text);
+    border: 1px solid var(--border); box-shadow: none;
+  }
+  .score-summary {
+    font-size: 19px; color: var(--gold); margin: 12px 0 18px; font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<div id="crt-frame">
+  <div id="canvas-wrap"></div>
+  <div id="damage-flash"></div>
+  <div id="crt-scanlines"></div>
+
+  <div id="hud">
+    <div class="hud-group">
+      <div class="hud-stat"><span class="hud-label">HP</span><span id="hearts">♥♥♥♥♥</span></div>
+      <div class="hud-stat"><span class="hud-label">LVL</span><span id="hud-level">1/5</span></div>
+      <div class="hud-stat"><span class="hud-label">SCORE</span><span id="hud-score">0</span></div>
+      <div class="hud-stat"><span class="hud-label">BEST</span><span id="hud-best">0</span></div>
+    </div>
+    <div class="hud-controls">
+      <button id="btn-music" class="icon-btn" title="Toggle Music (M)">♪ ON</button>
+      <button id="btn-sfx" class="icon-btn" title="Toggle SFX (N)">🔊 ON</button>
+      <button id="btn-pause" class="icon-btn" title="Pause (P / Esc)">❚❚</button>
+    </div>
+  </div>
+
+  <div id="hint-banner"></div>
+
+  <div id="boss-hud">
+    <div id="boss-name"><span id="boss-title">BOSS</span><span id="boss-hp-text">100%</span></div>
+    <div id="boss-bar-bg"><div id="boss-bar-fill"></div></div>
+  </div>
+
+  <div id="overlay-title" class="overlay active">
+    <div class="card">
+      <h1>ICE CAVE ESCAPE</h1>
+      <p class="subtitle">Descend through 5 frozen caverns, dodge falling icicles, blast cave bats, and defeat each cavern's frost boss to escape.</p>
+      <div class="keys-grid">
+        <div class="key-row"><kbd>A</kbd><kbd>D</kbd> or <kbd>←</kbd><kbd>→</kbd> Move</div>
+        <div class="key-row"><kbd>Space</kbd> / <kbd>W</kbd> / <kbd>↑</kbd> Jump</div>
+        <div class="key-row"><kbd>Click</kbd> or <kbd>J</kbd> / <kbd>Z</kbd> Shoot Pistol</div>
+        <div class="key-row"><kbd>Mouse</kbd> Aim 360°</div>
+        <div class="key-row"><kbd>P</kbd> / <kbd>Esc</kbd> Pause</div>
+        <div class="key-row"><kbd>R</kbd> Quick Restart</div>
+        <div class="key-row"><kbd>M</kbd> Music Mute</div>
+        <div class="key-row"><kbd>N</kbd> SFX Mute</div>
+      </div>
+      <div class="score-summary" id="title-best">HIGH SCORE: 0</div>
+      <div class="btn-row">
+        <button id="btn-start" class="btn">ENTER THE CAVE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay-pause" class="overlay">
+    <div class="card">
+      <h2>PAUSED</h2>
+      <p class="subtitle">Take a breath. The frost waits for no one.</p>
+      <div class="btn-row">
+        <button id="btn-resume" class="btn">RESUME</button>
+        <button id="btn-pause-restart" class="btn secondary">RESTART (R)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay-gameover" class="overlay">
+    <div class="card">
+      <h2 style="color:#ff6b86;">FROZEN IN THE ABYSS</h2>
+      <p class="subtitle" id="gameover-msg">You fell before escaping the ice caves.</p>
+      <div class="score-summary" id="gameover-score">SCORE: 0 • BEST: 0</div>
+      <div class="btn-row">
+        <button id="btn-retry" class="btn">TRY AGAIN (R)</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="overlay-victory" class="overlay">
+    <div class="card">
+      <h2 style="color:#ffd866;">ESCAPED THE ICE CAVES!</h2>
+      <p class="subtitle">All 5 cavern bosses shattered. Sunlight breaks through the glacier!</p>
+      <div class="score-summary" id="victory-score">FINAL SCORE: 0 • BEST: 0</div>
+      <div class="btn-row">
+        <button id="btn-play-again" class="btn">PLAY AGAIN (R)</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function() {
+  'use strict';
+
+  /* =========================================================================
+     1. CENTRAL TUNING & LEVEL CONFIGURATION
+     ========================================================================= */
+  const CONFIG = {
+    FIXED_DT: 1 / 60,
+    MAX_FRAME_DT: 0.05,
+    STORAGE_KEY: 'ice_cave_escape_highscore_v1',
+
+    // Player & Tight Jump Physics
+    PLAYER_W: 0.78,
+    PLAYER_H: 1.38,
+    PLAYER_MAX_HP: 5,
+    MOVE_SPEED: 8.6,
+    GROUND_ACCEL: 68,
+    GROUND_FRICTION: 58,
+    ICE_ACCEL: 24,
+    ICE_FRICTION: 8.5,
+    AIR_ACCEL: 42,
+    AIR_DRAG: 5.5,
+    GRAVITY: 32.5,
+    FALL_GRAVITY_MULT: 1.32,
+    MAX_FALL_SPEED: 24,
+    JUMP_SPEED: 14.2,
+    JUMP_CUT_MULT: 0.46,
+    COYOTE_TIME: 0.115,
+    JUMP_BUFFER_TIME: 0.125,
+    INVULN_TIME: 1.15,
+
+    // Combat & Pistol
+    FIRE_COOLDOWN: 0.21,
+    BULLET_SPEED: 24.0,
+    BULLET_LIFE: 0.95,
+    BULLET_RADIUS: 0.22,
+    ENEMY_BULLET_SPEED: 10.5,
+
+    // Hazards & Enemies
+    ICICLE_TRIGGER_X: 3.8,
+    ICICLE_SHAKE_TIME: 0.42,
+    ICICLE_GRAVITY: 26,
+    CRUMBLE_TIME: 0.62,
+    CRUMBLE_RESPAWN: 3.4,
+    FALL_DEATH_Y: -12.5,
+
+    // Scoring
+    SCORE_CRYSTAL: 50,
+    SCORE_ICICLE: 35,
+    SCORE_BAT: 120,
+    SCORE_CRAWLER: 150,
+    SCORE_BOSS_BASE: 1000,
+    SCORE_LEVEL_CLEAR: 500,
+
+    // Camera & Isometric Framing
+    CAM_VIEW_SIZE: 10.2,
+    CAM_OFFSET_X: 11.5,
+    CAM_OFFSET_Y: 7.2,
+    CAM_OFFSET_Z: 18.5,
+    CAM_SMOOTH: 6.5,
+    BOSS_CAM_ZOOM: 1.22,
+
+    // Visual Juice
+    SHAKE_DECAY: 7.5,
+    HIT_FLASH_TIME: 0.11,
+    MAX_PARTICLES: 180,
+
+    // 5 Distinct Cavern Levels
+    LEVELS: [
+      {
+        name: 'Glacial Threshold',
+        bg: 0x071324, fog: 0x071324, stone: 0x26415e, ice: 0x5ee4ff, wall: 0x102238,
+        ambient: 0x7cb8e8, keyLight: 0xd8f4ff, musicRoot: 220,
+        bossName: 'Frostfang Matriarch', bossType: 'matriarch', bossHp: 22,
+        length: 78, iceChance: 0.15, crumbleChance: 0.0, batCount: 5, crawlerCount: 1, icicleCount: 9
+      },
+      {
+        name: 'Crystalline Chasm',
+        bg: 0x0b1028, fog: 0x0b1028, stone: 0x353766, ice: 0x70e8ff, wall: 0x171b3d,
+        ambient: 0x8fa4f0, keyLight: 0xe6e8ff, musicRoot: 246.94,
+        bossName: 'Glacial Sentinel', bossType: 'sentinel', bossHp: 30,
+        length: 88, iceChance: 0.35, crumbleChance: 0.14, batCount: 6, crawlerCount: 3, icicleCount: 12
+      },
+      {
+        name: 'Emerald Permafrost',
+        bg: 0x051a1c, fog: 0x051a1c, stone: 0x1e4d4f, ice: 0x5effd6, wall: 0x0c2c2e,
+        ambient: 0x6dd6c8, keyLight: 0xd8fff4, musicRoot: 196,
+        bossName: 'Boreal Wraith', bossType: 'wraith', bossHp: 36,
+        length: 96, iceChance: 0.42, crumbleChance: 0.24, batCount: 8, crawlerCount: 4, icicleCount: 14
+      },
+      {
+        name: 'Obsidian Frostdeep',
+        bg: 0x140b1c, fog: 0x140b1c, stone: 0x3d2a47, ice: 0x99d9ff, wall: 0x20132b,
+        ambient: 0xc28cd6, keyLight: 0xffe4f7, musicRoot: 233.08,
+        bossName: 'Cryo Yeti', bossType: 'yeti', bossHp: 44,
+        length: 104, iceChance: 0.48, crumbleChance: 0.30, batCount: 9, crawlerCount: 5, icicleCount: 16
+      },
+      {
+        name: 'Aurora Core',
+        bg: 0x071526, fog: 0x071526, stone: 0x273e61, ice: 0x7ff5ff, wall: 0x112540,
+        ambient: 0x86e0ff, keyLight: 0xfff5d6, musicRoot: 261.63,
+        bossName: 'Permafrost Leviathan', bossType: 'leviathan', bossHp: 56,
+        length: 112, iceChance: 0.50, crumbleChance: 0.32, batCount: 10, crawlerCount: 6, icicleCount: 18
+      }
+    ]
+  };
+
+  /* =========================================================================
+     2. SAFE STORAGE & DETERMINISTIC RNG HELPERS
+     ========================================================================= */
+  function loadHighScore() {
+    try {
+      const v = parseInt(window.localStorage.getItem(CONFIG.STORAGE_KEY), 10);
+      return Number.isFinite(v) && v > 0 ? v : 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function saveHighScore(val) {
+    try {
+      window.localStorage.setItem(CONFIG.STORAGE_KEY, String(Math.floor(val)));
+    } catch (_) {}
+  }
+
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return function() {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function aabbOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+    return Math.abs(ax - bx) * 2 < (aw + bw) && Math.abs(ay - by) * 2 < (ah + bh);
+  }
+
+  /* =========================================================================
+     3. PROCEDURAL WEB AUDIO ENGINE
+     ========================================================================= */
+  const AudioEngine = (function() {
+    let ctx = null;
+    let musicMuted = false;
+    let sfxMuted = false;
+    let musicTimer = null;
+    let stepIndex = 0;
+    let currentRoot = 220;
+    let bossMode = false;
+    let isPlayingMusic = false;
+
+    function ensureContext() {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        try { ctx = new AC(); } catch (_) { return null; }
+      }
+      if (ctx && ctx.state === 'suspended') {
+        try { ctx.resume(); } catch (_) {}
+      }
+      return ctx;
+    }
+
+    function playTone(freq, dur, type, vol, slideTo) {
+      if (sfxMuted) return;
+      const c = ensureContext();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const gain = c.createGain();
+      osc.type = type || 'square';
+      osc.frequency.setValueAtTime(Math.max(30, freq), now);
+      if (slideTo) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(30, slideTo), now + dur);
+      }
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+      osc.connect(gain);
+      gain.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.02);
+    }
+
+    function playNoise(dur, vol, highpass) {
+      if (sfxMuted) return;
+      const c = ensureContext();
+      if (!c) return;
+      const len = Math.max(1, Math.floor(c.sampleRate * dur));
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / len);
+      const src = c.createBufferSource();
+      src.buffer = buf;
+      const filter = c.createBiquadFilter();
+      filter.type = highpass ? 'highpass' : 'lowpass';
+      filter.frequency.value = highpass || 900;
+      const gain = c.createGain();
+      gain.gain.setValueAtTime(vol, c.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.0008, c.currentTime + dur);
+      src.connect(filter);
+      filter.connect(gain);
+      gain.connect(c.destination);
+      src.start();
+    }
+
+    const sfx = {
+      jump() { playTone(260, 0.13, 'triangle', 0.14, 580); },
+      land() { playNoise(0.06, 0.08, 0); },
+      shoot() { playNoise(0.07, 0.12, 1600); playTone(760, 0.09, 'square', 0.10, 170); },
+      hit() { playTone(320, 0.08, 'sawtooth', 0.11, 140); },
+      enemyDie() { playTone(460, 0.15, 'square', 0.11, 120); playNoise(0.11, 0.09, 1100); },
+      icicleCrack() { playTone(1420, 0.07, 'sine', 0.08, 920); },
+      icicleShatter() { playNoise(0.14, 0.11, 2400); playTone(980, 0.08, 'triangle', 0.07, 420); },
+      pickup() { playTone(660, 0.08, 'sine', 0.11, 990); setTimeout(() => playTone(990, 0.11, 'sine', 0.10, 1320), 65); },
+      hurt() { playTone(180, 0.24, 'sawtooth', 0.16, 68); playNoise(0.16, 0.11, 0); },
+      bossRoar() { playTone(125, 0.45, 'sawtooth', 0.15, 58); playNoise(0.35, 0.1, 0); },
+      levelClear() {
+        [523, 659, 784, 1046].forEach((f, idx) => {
+          setTimeout(() => playTone(f, 0.18, 'triangle', 0.13), idx * 90);
+        });
+      }
+    };
+
+    const MELODY_RATIOS = [1, 1.189, 1.335, 1.498, 1.782, 1.498, 1.335, 1.189];
+    const BASS_RATIOS = [0.5, 0.5, 0.667, 0.5, 0.595, 0.595, 0.749, 0.5];
+
+    function scheduleTick() {
+      if (musicMuted || !isPlayingMusic) return;
+      const c = ensureContext();
+      if (!c || c.state !== 'running') return;
+      const now = c.currentTime;
+      const step = stepIndex % 16;
+      const mRatio = MELODY_RATIOS[step % MELODY_RATIOS.length];
+      const bRatio = BASS_RATIOS[Math.floor(step / 2) % BASS_RATIOS.length];
+
+      // Crystalline arp note
+      if (step % 2 === 0 || bossMode) {
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = bossMode ? 'sawtooth' : 'triangle';
+        const oct = (step % 4 === 0) ? 2 : 1;
+        osc.frequency.setValueAtTime(currentRoot * mRatio * oct, now);
+        g.gain.setValueAtTime(bossMode ? 0.045 : 0.038, now);
+        g.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
+        osc.connect(g); g.connect(c.destination);
+        osc.start(now); osc.stop(now + 0.19);
+      }
+      // Sub-bass pulse
+      if (step % 2 === 0) {
+        const bOsc = c.createOscillator();
+        const bg = c.createGain();
+        bOsc.type = 'sine';
+        bOsc.frequency.setValueAtTime(currentRoot * bRatio, now);
+        bg.gain.setValueAtTime(0.065, now);
+        bg.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+        bOsc.connect(bg); bg.connect(c.destination);
+        bOsc.start(now); bOsc.stop(now + 0.26);
+      }
+      stepIndex++;
+    }
+
+    function startMusic(rootFreq, isBoss) {
+      currentRoot = rootFreq || 220;
+      bossMode = !!isBoss;
+      isPlayingMusic = true;
+      stopTimerOnly();
+      const intervalMs = bossMode ? 155 : 215;
+      musicTimer = window.setInterval(scheduleTick, intervalMs);
+    }
+
+    function stopTimerOnly() {
+      if (musicTimer !== null) {
+        window.clearInterval(musicTimer);
+        musicTimer = null;
+      }
+    }
+
+    function stopMusic() {
+      isPlayingMusic = false;
+      stopTimerOnly();
+    }
+
+    return {
+      unlock: ensureContext,
+      sfx,
+      startMusic,
+      stopMusic,
+      toggleMusic() { musicMuted = !musicMuted; return musicMuted; },
+      toggleSfx() { sfxMuted = !sfxMuted; return sfxMuted; },
+      isMusicMuted() { return musicMuted; },
+      isSfxMuted() { return sfxMuted; }
+    };
+  })();
+
+  /* =========================================================================
+     4. PURE GAME STATE (DECOUPLED FROM RENDERING)
+     ========================================================================= */
+  const input = {
+    left: false, right: false, up: false, down: false,
+    jumpHeld: false, jumpPressed: false, jumpReleased: false,
+    shootKey: false, mouseDown: false,
+    mouseNdcX: 0, mouseNdcY: 0, mouseActive: false
+  };
+
+  function createInitialState() {
+    return {
+      mode: 'title', // 'title' | 'playing' | 'paused' | 'gameover' | 'victory'
+      levelIndex: 0,
+      elapsedTime: 0,
+      levelTime: 0,
+      score: 0,
+      highScore: loadHighScore(),
+      crystalsCollected: 0,
+      shakeTime: 0,
+      shakeAmp: 0,
+      damageFlash: 0,
+      levelClearTimer: 0,
+      hintText: '',
+      hintTimer: 0,
+      tutorialFlags: { moved: false, jumped: false, shot: false },
+      camX: 0,
+      camY: 2,
+      camZoom: 1,
+      bossActive: false,
+      arenaLeftX: 0,
+      arenaRightX: 0,
+      nextId: 1,
+      player: {
+        x: 0, y: 2, vx: 0, vy: 0,
+        w: CONFIG.PLAYER_W, h: CONFIG.PLAYER_H,
+        hp: CONFIG.PLAYER_MAX_HP, maxHp: CONFIG.PLAYER_MAX_HP,
+        facing: 1, aimX: 1, aimY: 0,
+        grounded: false, onIce: false,
+        coyoteTimer: 0, jumpBufferTimer: 0,
+        fireCooldown: 0, invulnTimer: 0,
+        hitFlash: 0, walkPhase: 0, muzzleFlash: 0
+      },
+      platforms: [],
+      icicles: [],
+      enemies: [],
+      crystals: [],
+      bullets: [],
+      enemyBullets: [],
+      particles: [],
+      boss: null,
+      portal: null,
+      levelRevision: 0
+    };
+  }
+
+  let state = createInitialState();
+
+  function addScore(pts) {
+    state.score += Math.round(pts);
+    if (state.score > state.highScore) {
+      state.highScore = state.score;
+      saveHighScore(state.highScore);
+    }
+  }
+
+  function triggerShake(amp, dur) {
+    state.shakeAmp = Math.max(state.shakeAmp, amp);
+    state.shakeTime = Math.max(state.shakeTime, dur);
+  }
+
+  function spawnParticles(x, y, z, color, count, speed, size, gravity) {
+    for (let i = 0; i < count; i++) {
+      if (state.particles.length >= CONFIG.MAX_PARTICLES) state.particles.shift();
+      const ang = Math.random() * Math.PI * 2;
+      const sp = (0.35 + Math.random() * 0.65) * speed;
+      state.particles.push({
+        x, y, z: z + (Math.random() - 0.5) * 0.5,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp + speed * 0.25,
+        vz: (Math.random() - 0.5) * sp * 0.5,
+        life: 0.25 + Math.random() * 0.38,
+        maxLife: 0.63,
+        color,
+        size: size * (0.6 + Math.random() * 0.7),
+        gravity: gravity !== undefined ? gravity : 16
+      });
+    }
+  }
+
+  function showHint(text, duration) {
+    state.hintText = text;
+    state.hintTimer = duration;
+  }
+
+  /* =========================================================================
+     5. LEVEL GENERATOR (5 HAND-CRAFTED STRUCTURED CAVERNS + BOSS ARENAS)
+     ========================================================================= */
+  function buildLevel(levelIdx) {
+    const cfg = CONFIG.LEVELS[levelIdx];
+    const rng = makeRng((levelIdx + 1) * 7919 + 1337);
+    const difficulty = 1 + levelIdx * 0.16;
+
+    state.levelIndex = levelIdx;
+    state.levelTime = 0;
+    state.bossActive = false;
+    state.levelClearTimer = 0;
+    state.platforms = [];
+    state.icicles = [];
+    state.enemies = [];
+    state.crystals = [];
+    state.bullets = [];
+    state.enemyBullets = [];
+    state.particles = [];
+    state.boss = null;
+    state.portal = null;
+
+    // Starting safe ledge
+    state.platforms.push({
+      id: state.nextId++, x: 0, y: 0, w: 8.5, h: 1.4, type: 'stone',
+      crumbleTimer: 0, fallen: false, respawnTimer: 0
+    });
+
+    let cursorX = 5.2;
+    let cursorY = 0;
+    const mainEnd = cfg.length;
+    const createdPlatforms = [];
+
+    while (cursorX < mainEnd - 10) {
+      const gap = 1.6 + rng() * (1.5 + levelIdx * 0.18);
+      const pw = 3.8 + rng() * 4.2;
+      const dy = clamp((rng() - 0.48) * 3.0, -2.1, 2.2);
+      cursorY = clamp(cursorY + dy, -3.2, 4.4);
+      const px = cursorX + gap + pw * 0.5;
+
+      let pType = 'stone';
+      const r = rng();
+      if (r < cfg.crumbleChance && pw < 6.0) pType = 'crumble';
+      else if (r < cfg.crumbleChance + cfg.iceChance) pType = 'ice';
+
+      const plat = {
+        id: state.nextId++, x: px, y: cursorY, w: pw, h: 1.25, type: pType,
+        crumbleTimer: 0, fallen: false, respawnTimer: 0
+      };
+      state.platforms.push(plat);
+      createdPlatforms.push(plat);
+
+      // Collectible crystals along path
+      if (rng() < 0.72) {
+        const count = rng() < 0.45 ? 3 : 1;
+        for (let c = 0; c < count; c++) {
+          state.crystals.push({
+            id: state.nextId++,
+            x: px + (c - (count - 1) * 0.5) * 1.1,
+            y: cursorY + 1.55 + (count === 3 && c === 1 ? 0.55 : 0),
+            collected: false, bobPhase: rng() * 6.28
+          });
+        }
+      }
+
+      // Optional elevated bonus ledge
+      if (rng() < 0.28 && pw > 4.5) {
+        const highY = cursorY + 3.1;
+        state.platforms.push({
+          id: state.nextId++, x: px + 0.4, y: highY, w: 3.0, h: 0.9, type: 'ice',
+          crumbleTimer: 0, fallen: false, respawnTimer: 0
+        });
+        state.crystals.push({
+          id: state.nextId++, x: px + 0.4, y: highY + 1.35, collected: false, bobPhase: rng() * 6.28
+        });
+      }
+
+      cursorX = px + pw * 0.5;
+    }
+
+    // Bridge to boss arena
+    const arenaStart = cursorX + 2.2;
+    const arenaWidth = 22;
+    const arenaCenter = arenaStart + arenaWidth * 0.5;
+    state.arenaLeftX = arenaStart;
+    state.arenaRightX = arenaStart + arenaWidth;
+
+    // Boss arena main floor
+    state.platforms.push({
+      id: state.nextId++, x: arenaCenter, y: 0, w: arenaWidth, h: 1.6, type: levelIdx >= 3 ? 'ice' : 'stone',
+      crumbleTimer: 0, fallen: false, respawnTimer: 0
+    });
+    // Two tactical side platforms in the boss arena
+    state.platforms.push({
+      id: state.nextId++, x: arenaStart + 5.2, y: 3.1, w: 3.8, h: 0.9, type: 'stone',
+      crumbleTimer: 0, fallen: false, respawnTimer: 0
+    });
+    state.platforms.push({
+      id: state.nextId++, x: state.arenaRightX - 5.2, y: 3.1, w: 3.8, h: 0.9, type: 'stone',
+      crumbleTimer: 0, fallen: false, respawnTimer: 0
+    });
+
+    // Spawn hanging icicles across the cavern
+    for (let i = 0; i < cfg.icicleCount; i++) {
+      const t = (i + 0.6) / (cfg.icicleCount + 0.5);
+      const ix = 9 + t * (arenaStart - 13) + (rng() - 0.5) * 2.0;
+      const iy = 7.4 + rng() * 2.2;
+      state.icicles.push({
+        id: state.nextId++, x: ix, y: iy, homeY: iy, vy: 0,
+        w: 0.65, h: 1.85, state: 'hanging', timer: 0, alive: true
+      });
+    }
+
+    // Spawn cave bats
+    for (let i = 0; i < cfg.batCount; i++) {
+      const t = (i + 0.7) / (cfg.batCount + 0.5);
+      const bx = 12 + t * (arenaStart - 16);
+      const by = 2.8 + rng() * 3.4;
+      state.enemies.push({
+        id: state.nextId++, kind: 'bat',
+        x: bx, y: by, homeX: bx, homeY: by, vx: 0, vy: 0,
+        w: 1.15, h: 0.85, hp: 2 + Math.floor(levelIdx / 2), maxHp: 2 + Math.floor(levelIdx / 2),
+        phase: rng() * 6.28, speed: 2.3 * difficulty, hitFlash: 0, alive: true
+      });
+    }
+
+    // Spawn frost crawlers on wider stone/ice platforms
+    const crawlerCandidates = createdPlatforms.filter(p => p.w >= 4.6 && p.type !== 'crumble');
+    for (let i = 0; i < cfg.crawlerCount && i < crawlerCandidates.length; i++) {
+      const p = crawlerCandidates[Math.floor((i + 0.5) * crawlerCandidates.length / cfg.crawlerCount)];
+      state.enemies.push({
+        id: state.nextId++, kind: 'crawler',
+        x: p.x, y: p.y + p.h * 0.5 + 0.55,
+        minX: p.x - p.w * 0.5 + 0.6, maxX: p.x + p.w * 0.5 - 0.6,
+        vx: (rng() < 0.5 ? -1 : 1) * (2.1 * difficulty), vy: 0,
+        w: 1.05, h: 0.95, hp: 3 + Math.floor(levelIdx / 2), maxHp: 3 + Math.floor(levelIdx / 2),
+        phase: rng() * 6.28, hitFlash: 0, alive: true
+      });
+    }
+
+    // Spawn Level Boss
+    state.boss = {
+      id: state.nextId++,
+      name: cfg.bossName,
+      type: cfg.bossType,
+      x: state.arenaRightX - 4.5,
+      y: cfg.bossType === 'sentinel' || cfg.bossType === 'yeti' ? 2.6 : 4.2,
+      vx: 0, vy: 0,
+      w: cfg.bossType === 'leviathan' ? 3.1 : 2.4,
+      h: cfg.bossType === 'leviathan' ? 2.5 : 2.3,
+      hp: cfg.bossHp,
+      maxHp: cfg.bossHp,
+      facing: -1,
+      phaseTimer: 1.2,
+      attackState: 'idle',
+      attackCount: 0,
+      hitFlash: 0,
+      alive: true,
+      animPhase: 0
+    };
+
+    // Reset player at start of level
+    const p = state.player;
+    p.x = 0; p.y = 2.0; p.vx = 0; p.vy = 0;
+    p.facing = 1; p.aimX = 1; p.aimY = 0;
+    p.grounded = false; p.onIce = false;
+    p.coyoteTimer = 0; p.jumpBufferTimer = 0;
+    p.fireCooldown = 0; p.invulnTimer = 0.6;
+    p.hitFlash = 0; p.muzzleFlash = 0;
+
+    state.camX = p.x + 2.5;
+    state.camY = p.y + 1.5;
+    state.camZoom = 1;
+    state.levelRevision++;
+
+    showHint(`LEVEL ${levelIdx + 1}: ${cfg.name.toUpperCase()}`, 2.6);
+    if (state.mode === 'playing') {
+      AudioEngine.startMusic(cfg.musicRoot, false);
+    }
+  }
+
+  /* =========================================================================
+     6. FIXED-TIMESTEP PHYSICS, COMBAT & BOSS AI
+     ========================================================================= */
+  function damagePlayer(amount, knockX) {
+    const p = state.player;
+    if (p.invulnTimer > 0 || state.mode !== 'playing') return;
+    p.hp = Math.max(0, p.hp - amount);
+    p.invulnTimer = CONFIG.INVULN_TIME;
+    p.hitFlash = CONFIG.HIT_FLASH_TIME * 2;
+    p.vx = knockX || (-p.facing * 5.5);
+    p.vy = 6.5;
+    state.damageFlash = 0.38;
+    triggerShake(0.45, 0.25);
+    spawnParticles(p.x, p.y, 0, 0xff5c77, 14, 7, 0.18, 18);
+    AudioEngine.sfx.hurt();
+
+    if (p.hp <= 0) {
+      state.mode = 'gameover';
+      AudioEngine.stopMusic();
+      UI.showOverlay('gameover');
+    }
+  }
+
+  function firePlayerBullet() {
+    const p = state.player;
+    let dx = p.aimX;
+    let dy = p.aimY;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.0001) { dx = p.facing; dy = 0; }
+    else { dx /= len; dy /= len; }
+
+    p.facing = dx >= 0 ? 1 : -1;
+    p.fireCooldown = CONFIG.FIRE_COOLDOWN;
+    p.muzzleFlash = 0.07;
+    state.tutorialFlags.shot = true;
+
+    const spawnX = p.x + dx * 0.72;
+    const spawnY = p.y + 0.12 + dy * 0.55;
+    state.bullets.push({
+      id: state.nextId++, x: spawnX, y: spawnY,
+      vx: dx * CONFIG.BULLET_SPEED, vy: dy * CONFIG.BULLET_SPEED,
+      life: CONFIG.BULLET_LIFE
+    });
+    spawnParticles(spawnX, spawnY, 0.1, 0xffdd66, 5, 4.5, 0.11, 2);
+    AudioEngine.sfx.shoot();
+  }
+
+  function spawnBossIcicleRain(count) {
+    const span = state.arenaRightX - state.arenaLeftX - 3.0;
+    for (let i = 0; i < count; i++) {
+      const ix = state.arenaLeftX + 1.5 + Math.random() * span;
+      state.icicles.push({
+        id: state.nextId++, x: ix, y: 9.8 + Math.random() * 1.4, homeY: 10.2,
+        vy: 0, w: 0.65, h: 1.85, state: 'shaking', timer: 0.38 + i * 0.08, alive: true
+      });
+    }
+    AudioEngine.sfx.icicleCrack();
+  }
+
+  function spawnEnemyShot(x, y, vx, vy, color) {
+    state.enemyBullets.push({
+      id: state.nextId++, x, y, vx, vy, life: 3.4, color: color || 0x70f5ff
+    });
+  }
+
+  function updatePlayer(dt) {
+    const p = state.player;
+    const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    if (moveDir !== 0) {
+      p.facing = moveDir;
+      state.tutorialFlags.moved = true;
+    }
+
+    // Smooth horizontal movement with ice-slippery distinction
+    if (p.grounded) {
+      const accel = p.onIce ? CONFIG.ICE_ACCEL : CONFIG.GROUND_ACCEL;
+      const fric = p.onIce ? CONFIG.ICE_FRICTION : CONFIG.GROUND_FRICTION;
+      if (moveDir !== 0) {
+        p.vx += moveDir * accel * dt;
+        p.vx = clamp(p.vx, -CONFIG.MOVE_SPEED, CONFIG.MOVE_SPEED);
+      } else {
+        const decel = fric * dt;
+        if (Math.abs(p.vx) <= decel) p.vx = 0;
+        else p.vx -= Math.sign(p.vx) * decel;
+      }
+      p.walkPhase += Math.abs(p.vx) * dt * 2.1;
+    } else {
+      if (moveDir !== 0) {
+        p.vx += moveDir * CONFIG.AIR_ACCEL * dt;
+        p.vx = clamp(p.vx, -CONFIG.MOVE_SPEED, CONFIG.MOVE_SPEED);
+      } else {
+        p.vx *= Math.max(0, 1 - CONFIG.AIR_DRAG * dt);
+      }
+    }
+
+    // Coyote time & jump buffering
+    if (p.grounded) p.coyoteTimer = CONFIG.COYOTE_TIME;
+    else p.coyoteTimer = Math.max(0, p.coyoteTimer - dt);
+
+    if (input.jumpPressed) p.jumpBufferTimer = CONFIG.JUMP_BUFFER_TIME;
+    else p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
+
+    if (p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
+      p.vy = CONFIG.JUMP_SPEED;
+      p.grounded = false;
+      p.coyoteTimer = 0;
+      p.jumpBufferTimer = 0;
+      state.tutorialFlags.jumped = true;
+      spawnParticles(p.x, p.y - p.h * 0.5, 0, 0x9ef6ff, 7, 3.6, 0.12, 8);
+      AudioEngine.sfx.jump();
+    }
+
+    // Variable jump height on release
+    if (input.jumpReleased && p.vy > 0) {
+      p.vy *= CONFIG.JUMP_CUT_MULT;
+    }
+
+    // Gravity
+    const grav = p.vy < 0 ? CONFIG.GRAVITY * CONFIG.FALL_GRAVITY_MULT : CONFIG.GRAVITY;
+    p.vy = Math.max(-CONFIG.MAX_FALL_SPEED, p.vy - grav * dt);
+
+    // Move & collide X
+    p.x += p.vx * dt;
+    const minX = state.bossActive ? state.arenaLeftX + 0.55 : -3.8;
+    const maxX = state.arenaRightX - 0.55;
+    if (p.x < minX) { p.x = minX; p.vx = Math.max(0, p.vx); }
+    if (p.x > maxX) { p.x = maxX; p.vx = Math.min(0, p.vx); }
+
+    for (let i = 0; i < state.platforms.length; i++) {
+      const pl = state.platforms[i];
+      if (pl.fallen) continue;
+      if (aabbOverlap(p.x, p.y, p.w, p.h, pl.x, pl.y, pl.w, pl.h)) {
+        if (p.vx > 0) p.x = pl.x - pl.w * 0.5 - p.w * 0.5;
+        else if (p.vx < 0) p.x = pl.x + pl.w * 0.5 + p.w * 0.5;
+        p.vx = 0;
+      }
+    }
+
+    // Move & collide Y
+    const wasGrounded = p.grounded;
+    p.grounded = false;
+    p.onIce = false;
+    p.y += p.vy * dt;
+
+    for (let i = 0; i < state.platforms.length; i++) {
+      const pl = state.platforms[i];
+      if (pl.fallen) continue;
+      if (aabbOverlap(p.x, p.y, p.w, p.h, pl.x, pl.y, pl.w, pl.h)) {
+        if (p.vy <= 0) {
+          p.y = pl.y + pl.h * 0.5 + p.h * 0.5;
+          p.vy = 0;
+          p.grounded = true;
+          p.onIce = pl.type === 'ice';
+          if (pl.type === 'crumble' && pl.crumbleTimer === 0) {
+            pl.crumbleTimer = CONFIG.CRUMBLE_TIME;
+            AudioEngine.sfx.icicleCrack();
+          }
+          if (!wasGrounded) {
+            spawnParticles(p.x, p.y - p.h * 0.5, 0, 0xc8f4ff, 5, 2.5, 0.1, 10);
+            AudioEngine.sfx.land();
+          }
+        } else {
+          p.y = pl.y - pl.h * 0.5 - p.h * 0.5;
+          p.vy = 0;
+        }
+      }
+    }
+
+    // Timers
+    if (p.fireCooldown > 0) p.fireCooldown = Math.max(0, p.fireCooldown - dt);
+    if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+    if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt);
+    if (p.muzzleFlash > 0) p.muzzleFlash = Math.max(0, p.muzzleFlash - dt);
+
+    // Aiming (mouse overrides direction when active, keyboard shoot uses facing/vertical)
+    if (input.mouseActive) {
+      const worldAim = Renderer.screenToWorld(input.mouseNdcX, input.mouseNdcY);
+      if (worldAim) {
+        const dx = worldAim.x - p.x;
+        const dy = worldAim.y - (p.y + 0.1);
+        const len = Math.hypot(dx, dy);
+        if (len > 0.05) {
+          p.aimX = dx / len;
+          p.aimY = dy / len;
+        }
+      }
+    } else {
+      const vyAim = (input.up ? 0.6 : 0) - (input.down ? 0.5 : 0);
+      p.aimX = p.facing;
+      p.aimY = vyAim;
+    }
+
+    if ((input.mouseDown || input.shootKey) && p.fireCooldown <= 0) {
+      firePlayerBullet();
+    }
+
+    // Fall into abyss
+    if (p.y < CONFIG.FALL_DEATH_Y) {
+      damagePlayer(2, 0);
+      if (state.mode === 'playing') {
+        // Respawn on nearest safe non-fallen platform behind or under player
+        let best = state.platforms[0];
+        let bestDist = Infinity;
+        for (let i = 0; i < state.platforms.length; i++) {
+          const pl = state.platforms[i];
+          if (pl.fallen || pl.type === 'crumble') continue;
+          const d = Math.abs(pl.x - p.x);
+          if (d < bestDist) { bestDist = d; best = pl; }
+        }
+        p.x = best.x; p.y = best.y + best.h * 0.5 + p.h * 0.5 + 1.2;
+        p.vx = 0; p.vy = 0;
+      }
+    }
+
+    // Trigger boss fight when entering arena
+    if (!state.bossActive && state.boss && state.boss.alive && p.x >= state.arenaLeftX + 1.4) {
+      state.bossActive = true;
+      showHint(`WARNING: ${state.boss.name.toUpperCase()}!`, 2.4);
+      triggerShake(0.32, 0.35);
+      AudioEngine.sfx.bossRoar();
+      AudioEngine.startMusic(CONFIG.LEVELS[state.levelIndex].musicRoot * 1.06, true);
+    }
+  }
+
+  function updatePlatforms(dt) {
+    for (let i = 0; i < state.platforms.length; i++) {
+      const pl = state.platforms[i];
+      if (pl.type !== 'crumble') continue;
+      if (!pl.fallen && pl.crumbleTimer > 0) {
+        pl.crumbleTimer -= dt;
+        if (pl.crumbleTimer <= 0) {
+          pl.fallen = true;
+          pl.respawnTimer = CONFIG.CRUMBLE_RESPAWN;
+          spawnParticles(pl.x, pl.y, 0, 0x8beeff, 12, 4.5, 0.2, 16);
+          AudioEngine.sfx.icicleShatter();
+        }
+      } else if (pl.fallen) {
+        pl.respawnTimer -= dt;
+        if (pl.respawnTimer <= 0) {
+          pl.fallen = false;
+          pl.crumbleTimer = 0;
+        }
+      }
+    }
+  }
+
+  function updateIcicles(dt) {
+    const p = state.player;
+    const speedScale = 1 + Math.min(0.45, state.elapsedTime * 0.002 + state.levelIndex * 0.06);
+
+    for (let i = state.icicles.length - 1; i >= 0; i--) {
+      const ic = state.icicles[i];
+      if (!ic.alive) { state.icicles.splice(i, 1); continue; }
+
+      if (ic.state === 'hanging') {
+        if (Math.abs(p.x - ic.x) < CONFIG.ICICLE_TRIGGER_X && p.y < ic.y + 1.0) {
+          ic.state = 'shaking';
+          ic.timer = CONFIG.ICICLE_SHAKE_TIME / speedScale;
+          AudioEngine.sfx.icicleCrack();
+        }
+      } else if (ic.state === 'shaking') {
+        ic.timer -= dt;
+        if (Math.random() < 0.35) spawnParticles(ic.x, ic.y - 0.6, 0, 0xc8f8ff, 1, 1.5, 0.08, 12);
+        if (ic.timer <= 0) ic.state = 'falling';
+      } else if (ic.state === 'falling') {
+        ic.vy -= CONFIG.ICICLE_GRAVITY * speedScale * dt;
+        ic.y += ic.vy * dt;
+
+        // Player hit
+        if (aabbOverlap(p.x, p.y, p.w * 0.85, p.h * 0.9, ic.x, ic.y, ic.w, ic.h)) {
+          damagePlayer(1, Math.sign(p.x - ic.x) * 4.5);
+          ic.alive = false;
+          spawnParticles(ic.x, ic.y, 0, 0xa8f4ff, 12, 6, 0.16, 18);
+          AudioEngine.sfx.icicleShatter();
+          continue;
+        }
+
+        // Platform shatter
+        let hitPlat = false;
+        for (let j = 0; j < state.platforms.length; j++) {
+          const pl = state.platforms[j];
+          if (pl.fallen) continue;
+          if (aabbOverlap(ic.x, ic.y, ic.w, ic.h, pl.x, pl.y, pl.w, pl.h)) {
+            hitPlat = true;
+            break;
+          }
+        }
+        if (hitPlat || ic.y < CONFIG.FALL_DEATH_Y) {
+          ic.alive = false;
+          spawnParticles(ic.x, ic.y, 0, 0x9ef0ff, 10, 5.5, 0.15, 16);
+          if (hitPlat) AudioEngine.sfx.icicleShatter();
+        }
+      }
+    }
+  }
+
+  function updateEnemies(dt) {
+    const p = state.player;
+    const diffMult = 1 + Math.min(0.4, state.elapsedTime * 0.0018);
+
+    for (let i = state.enemies.length - 1; i >= 0; i--) {
+      const e = state.enemies[i];
+      if (!e.alive) { state.enemies.splice(i, 1); continue; }
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      e.phase += dt * 4.5;
+
+      if (e.kind === 'bat') {
+        const distX = p.x - e.x;
+        const distY = p.y - e.y;
+        const dist = Math.hypot(distX, distY);
+        if (dist < 13.5) {
+          const nx = dist > 0.001 ? distX / dist : 0;
+          const ny = dist > 0.001 ? distY / dist : 0;
+          e.vx += (nx * e.speed * diffMult - e.vx) * Math.min(1, dt * 3.0);
+          e.vy += (ny * e.speed * diffMult + Math.sin(e.phase * 1.4) * 2.2 - e.vy) * Math.min(1, dt * 3.2);
+        } else {
+          e.vx = Math.cos(e.phase * 0.5) * 1.6;
+          e.vy = Math.sin(e.phase) * 1.2;
+        }
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+      } else if (e.kind === 'crawler') {
+        e.x += e.vx * diffMult * dt;
+        if (e.x < e.minX) { e.x = e.minX; e.vx = Math.abs(e.vx); }
+        if (e.x > e.maxX) { e.x = e.maxX; e.vx = -Math.abs(e.vx); }
+      }
+
+      if (aabbOverlap(p.x, p.y, p.w * 0.85, p.h * 0.9, e.x, e.y, e.w, e.h)) {
+        damagePlayer(1, Math.sign(p.x - e.x) * 6.0);
+      }
+    }
+  }
+
+  function updateBoss(dt) {
+    const b = state.boss;
+    if (!b || !b.alive || !state.bossActive) return;
+
+    const p = state.player;
+    b.animPhase += dt * 5.0;
+    if (b.hitFlash > 0) b.hitFlash = Math.max(0, b.hitFlash - dt);
+    b.facing = p.x < b.x ? -1 : 1;
+
+    const enraged = b.hp <= b.maxHp * 0.45 ? 1.28 : 1.0;
+    b.phaseTimer -= dt * enraged;
+
+    // Movement by boss archetype
+    if (b.type === 'matriarch' || b.type === 'wraith' || b.type === 'leviathan') {
+      const targetX = b.attackState === 'swoop'
+        ? p.x
+        : (state.arenaLeftX + state.arenaRightX) * 0.5 + Math.cos(b.animPhase * 0.35) * 7.2;
+      const targetY = b.attackState === 'swoop'
+        ? Math.max(1.8, p.y + 0.3)
+        : (b.type === 'leviathan' ? 4.4 : 4.8) + Math.sin(b.animPhase * 0.7) * 1.6;
+      const follow = b.attackState === 'swoop' ? 4.4 * enraged : 2.3 * enraged;
+      b.vx += (targetX - b.x) * follow * dt;
+      b.vy += (targetY - b.y) * follow * dt;
+      b.vx *= Math.pow(0.18, dt);
+      b.vy *= Math.pow(0.18, dt);
+      b.x = clamp(b.x + b.vx * dt, state.arenaLeftX + 1.8, state.arenaRightX - 1.8);
+      b.y = clamp(b.y + b.vy * dt, 1.8, 7.6);
+    } else {
+      // Grounded bosses: Glacial Sentinel & Cryo Yeti
+      b.vy -= CONFIG.GRAVITY * 0.9 * dt;
+      b.x = clamp(b.x + b.vx * dt, state.arenaLeftX + 1.8, state.arenaRightX - 1.8);
+      b.y += b.vy * dt;
+      const floorY = 0.8 + b.h * 0.5;
+      if (b.y <= floorY) {
+        if (b.vy < -10) {
+          triggerShake(0.3, 0.2);
+          spawnBossIcicleRain(b.type === 'yeti' ? 4 : 3);
+        }
+        b.y = floorY;
+        b.vy = 0;
+        b.vx *= Math.pow(0.08, dt);
+      }
+    }
+
+    // Attack cycle
+    if (b.phaseTimer <= 0) {
+      b.attackCount++;
+      const dx = p.x - b.x;
+      const dy = p.y - b.y;
+      const dist = Math.max(0.001, Math.hypot(dx, dy));
+      const nx = dx / dist;
+      const ny = dy / dist;
+
+      if (b.type === 'matriarch') {
+        if (b.attackCount % 2 === 1) {
+          b.attackState = 'swoop';
+          b.phaseTimer = 1.5;
+        } else {
+          b.attackState = 'hover';
+          for (let k = -1; k <= 1; k++) {
+            const ang = Math.atan2(ny, nx) + k * 0.26;
+            spawnEnemyShot(b.x, b.y, Math.cos(ang) * 9.5, Math.sin(ang) * 9.5, 0x80f5ff);
+          }
+          AudioEngine.sfx.icicleCrack();
+          b.phaseTimer = 1.75;
+        }
+      } else if (b.type === 'sentinel') {
+        if (b.attackCount % 2 === 1) {
+          b.vy = 14.5;
+          b.vx = Math.sign(dx) * 6.5 * enraged;
+          b.phaseTimer = 2.0;
+        } else {
+          spawnEnemyShot(b.x, b.y - 0.3, Math.sign(dx) * 11.2, 0.4, 0x99d9ff);
+          spawnEnemyShot(b.x, b.y + 0.4, nx * 10.5, ny * 10.5, 0x99d9ff);
+          AudioEngine.sfx.bossRoar();
+          b.phaseTimer = 1.55;
+        }
+      } else if (b.type === 'wraith') {
+        b.attackState = b.attackCount % 3 === 0 ? 'swoop' : 'hover';
+        const shots = enraged > 1 ? 4 : 3;
+        for (let k = 0; k < shots; k++) {
+          const spread = (k - (shots - 1) * 0.5) * 0.22;
+          const ang = Math.atan2(ny, nx) + spread;
+          spawnEnemyShot(b.x, b.y, Math.cos(ang) * 11.0, Math.sin(ang) * 11.0, 0x5effd6);
+        }
+        if (b.attackCount % 3 === 0) spawnBossIcicleRain(3);
+        AudioEngine.sfx.icicleCrack();
+        b.phaseTimer = 1.55;
+      } else if (b.type === 'yeti') {
+        if (b.attackCount % 2 === 1) {
+          b.vx = Math.sign(dx) * 12.2 * enraged;
+          b.vy = 4.0;
+          AudioEngine.sfx.bossRoar();
+          b.phaseTimer = 1.45;
+        } else {
+          b.vy = 16.0;
+          b.vx = Math.sign(dx) * 5.2;
+          b.phaseTimer = 1.9;
+        }
+      } else {
+        // Level 5: Permafrost Leviathan combines all threats
+        const mod = b.attackCount % 3;
+        if (mod === 0) {
+          b.attackState = 'swoop';
+          spawnBossIcicleRain(5);
+          b.phaseTimer = 1.45;
+        } else if (mod === 1) {
+          b.attackState = 'hover';
+          for (let k = -2; k <= 2; k++) {
+            const ang = Math.atan2(ny, nx) + k * 0.2;
+            spawnEnemyShot(b.x, b.y, Math.cos(ang) * 11.5, Math.sin(ang) * 11.5, 0xff80b3);
+          }
+          AudioEngine.sfx.bossRoar();
+          b.phaseTimer = 1.6;
+        } else {
+          b.attackState = 'hover';
+          for (let k = 0; k < 6; k++) {
+            const ang = (k / 6) * Math.PI * 2 + b.animPhase;
+            spawnEnemyShot(b.x, b.y, Math.cos(ang) * 8.5, Math.sin(ang) * 8.5, 0x7ff5ff);
+          }
+          b.phaseTimer = 1.5;
+        }
+      }
+    }
+
+    // Contact damage
+    if (aabbOverlap(p.x, p.y, p.w * 0.85, p.h * 0.9, b.x, b.y, b.w * 0.85, b.h * 0.85)) {
+      damagePlayer(1, Math.sign(p.x - b.x) * 7.5);
+    }
+  }
+
+  function onBossDefeated(b) {
+    b.alive = false;
+    state.bossActive = false;
+    state.enemyBullets = [];
+    addScore(CONFIG.SCORE_BOSS_BASE * (state.levelIndex + 1));
+    triggerShake(0.65, 0.55);
+    spawnParticles(b.x, b.y, 0, 0x7cf6ff, 34, 11, 0.26, 14);
+    spawnParticles(b.x, b.y, 0, 0xffd866, 22, 9, 0.22, 10);
+    AudioEngine.sfx.levelClear();
+
+    // Heal 1 HP on boss kill
+    state.player.hp = Math.min(state.player.maxHp, state.player.hp + 1);
+
+    // Spawn exit portal at arena center-right
+    state.portal = {
+      x: state.arenaRightX - 3.2,
+      y: 2.3,
+      phase: 0
+    };
+    showHint('BOSS SHATTERED! STEP INTO THE GLOWING PORTAL →', 3.5);
+  }
+
+  function updateBullets(dt) {
+    // Player bullets
+    for (let i = state.bullets.length - 1; i >= 0; i--) {
+      const bu = state.bullets[i];
+      bu.x += bu.vx * dt;
+      bu.y += bu.vy * dt;
+      bu.life -= dt;
+
+      let remove = bu.life <= 0;
+
+      // Hit platforms
+      if (!remove) {
+        for (let j = 0; j < state.platforms.length; j++) {
+          const pl = state.platforms[j];
+          if (pl.fallen) continue;
+          if (aabbOverlap(bu.x, bu.y, 0.35, 0.35, pl.x, pl.y, pl.w, pl.h)) {
+            remove = true;
+            spawnParticles(bu.x, bu.y, 0, 0xffe484, 5, 4, 0.1, 10);
+            break;
+          }
+        }
+      }
+
+      // Hit icicles (shoot them early for bonus points!)
+      if (!remove) {
+        for (let j = 0; j < state.icicles.length; j++) {
+          const ic = state.icicles[j];
+          if (!ic.alive) continue;
+          if (aabbOverlap(bu.x, bu.y, 0.45, 0.45, ic.x, ic.y, ic.w, ic.h)) {
+            ic.alive = false;
+            remove = true;
+            addScore(CONFIG.SCORE_ICICLE);
+            spawnParticles(ic.x, ic.y, 0, 0xa8f4ff, 10, 6, 0.14, 15);
+            AudioEngine.sfx.icicleShatter();
+            break;
+          }
+        }
+      }
+
+      // Hit enemies
+      if (!remove) {
+        for (let j = 0; j < state.enemies.length; j++) {
+          const e = state.enemies[j];
+          if (!e.alive) continue;
+          if (aabbOverlap(bu.x, bu.y, 0.45, 0.45, e.x, e.y, e.w, e.h)) {
+            e.hp -= 1;
+            e.hitFlash = CONFIG.HIT_FLASH_TIME;
+            e.x += Math.sign(bu.vx) * 0.25;
+            remove = true;
+            spawnParticles(bu.x, bu.y, 0, 0xffd866, 7, 5, 0.13, 12);
+            if (e.hp <= 0) {
+              e.alive = false;
+              addScore(e.kind === 'bat' ? CONFIG.SCORE_BAT : CONFIG.SCORE_CRAWLER);
+              triggerShake(0.14, 0.1);
+              spawnParticles(e.x, e.y, 0, 0x8ef5ff, 14, 7, 0.18, 14);
+              AudioEngine.sfx.enemyDie();
+            } else {
+              AudioEngine.sfx.hit();
+            }
+            break;
+          }
+        }
+      }
+
+      // Hit boss
+      if (!remove && state.boss && state.boss.alive && state.bossActive) {
+        const b = state.boss;
+        if (aabbOverlap(bu.x, bu.y, 0.45, 0.45, b.x, b.y, b.w, b.h)) {
+          b.hp -= 1;
+          b.hitFlash = CONFIG.HIT_FLASH_TIME;
+          remove = true;
+          spawnParticles(bu.x, bu.y, 0, 0xffd866, 8, 6, 0.14, 10);
+          if (b.hp <= 0) {
+            onBossDefeated(b);
+          } else {
+            AudioEngine.sfx.hit();
+          }
+        }
+      }
+
+      if (remove) state.bullets.splice(i, 1);
+    }
+
+    // Enemy / Boss bullets
+    const p = state.player;
+    for (let i = state.enemyBullets.length - 1; i >= 0; i--) {
+      const eb = state.enemyBullets[i];
+      eb.x += eb.vx * dt;
+      eb.y += eb.vy * dt;
+      eb.life -= dt;
+      if (eb.life <= 0) { state.enemyBullets.splice(i, 1); continue; }
+      if (aabbOverlap(p.x, p.y, p.w * 0.85, p.h * 0.85, eb.x, eb.y, 0.5, 0.5)) {
+        damagePlayer(1, Math.sign(eb.vx) * 5.0);
+        state.enemyBullets.splice(i, 1);
+      }
+    }
+  }
+
+  function updateCrystalsAndPortal(dt) {
+    const p = state.player;
+    for (let i = 0; i < state.crystals.length; i++) {
+      const c = state.crystals[i];
+      if (c.collected) continue;
+      c.bobPhase += dt * 3.5;
+      if (aabbOverlap(p.x, p.y, p.w + 0.35, p.h + 0.35, c.x, c.y, 0.7, 0.7)) {
+        c.collected = true;
+        state.crystalsCollected++;
+        addScore(CONFIG.SCORE_CRYSTAL);
+        spawnParticles(c.x, c.y, 0, 0x7cf6ff, 10, 5.5, 0.14, 6);
+        AudioEngine.sfx.pickup();
+        if (state.crystalsCollected % 15 === 0 && p.hp < p.maxHp) {
+          p.hp++;
+          showHint('15 CRYSTALS! +1 HP RESTORED', 2.0);
+        }
+      }
+    }
+
+    if (state.portal) {
+      state.portal.phase += dt * 4.0;
+      if (aabbOverlap(p.x, p.y, p.w, p.h, state.portal.x, state.portal.y, 1.8, 2.6)) {
+        addScore(CONFIG.SCORE_LEVEL_CLEAR);
+        if (state.levelIndex + 1 >= CONFIG.LEVELS.length) {
+          state.mode = 'victory';
+          AudioEngine.stopMusic();
+          AudioEngine.sfx.levelClear();
+          UI.showOverlay('victory');
+        } else {
+          buildLevel(state.levelIndex + 1);
+        }
+      }
+    }
+  }
+
+  function updateParticlesAndCamera(dt) {
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const pt = state.particles[i];
+      pt.vy -= pt.gravity * dt;
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      pt.z += pt.vz * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) state.particles.splice(i, 1);
+    }
+
+    if (state.shakeTime > 0) {
+      state.shakeTime = Math.max(0, state.shakeTime - dt);
+      state.shakeAmp = Math.max(0, state.shakeAmp - CONFIG.SHAKE_DECAY * dt * 0.25);
+    } else {
+      state.shakeAmp = 0;
+    }
+
+    if (state.damageFlash > 0) state.damageFlash = Math.max(0, state.damageFlash - dt);
+    if (state.hintTimer > 0) state.hintTimer = Math.max(0, state.hintTimer - dt);
+
+    // Gentle Level 1 contextual teaching hints in the first minute
+    if (state.levelIndex === 0 && state.hintTimer <= 0 && !state.bossActive) {
+      if (state.levelTime > 2.8 && !state.tutorialFlags.jumped) {
+        showHint('MOVE: A / D  •  HOLD SPACE / W FOR HIGHER JUMPS', 2.5);
+      } else if (state.levelTime > 6.5 && !state.tutorialFlags.shot && state.player.x > 6) {
+        showHint('CLICK OR PRESS J / Z TO SHOOT BATS & ICICLES', 2.6);
+      }
+    }
+
+    // Smooth camera tracking (locks onto boss arena during boss battle)
+    const targetX = state.bossActive
+      ? (state.arenaLeftX + state.arenaRightX) * 0.5
+      : state.player.x + state.player.facing * 2.1;
+    const targetY = state.bossActive ? 3.2 : clamp(state.player.y + 1.3, -1.5, 6.2);
+    const targetZoom = state.bossActive ? CONFIG.BOSS_CAM_ZOOM : 1.0;
+
+    state.camX += (targetX - state.camX) * Math.min(1, CONFIG.CAM_SMOOTH * dt);
+    state.camY += (targetY - state.camY) * Math.min(1, CONFIG.CAM_SMOOTH * dt);
+    state.camZoom += (targetZoom - state.camZoom) * Math.min(1, 3.5 * dt);
+  }
+
+  function stepSimulation(dt) {
+    if (state.mode !== 'playing') return;
+    state.elapsedTime += dt;
+    state.levelTime += dt;
+
+    updatePlatforms(dt);
+    updatePlayer(dt);
+    if (state.mode !== 'playing') return;
+    updateIcicles(dt);
+    updateEnemies(dt);
+    updateBoss(dt);
+    updateBullets(dt);
+    updateCrystalsAndPortal(dt);
+    updateParticlesAndCamera(dt);
+
+    // Clear one-shot edge triggers
+    input.jumpPressed = false;
+    input.jumpReleased = false;
+  }
+
+  /* =========================================================================
+     7. THREE.JS ISOMETRIC RENDERER (SEPARATE FROM GAME STATE)
+     ========================================================================= */
+  const Renderer = (function() {
+    let renderer, scene, camera, ambientLight, dirLight, muzzleLight;
+    let levelGroup, dynamicGroup;
+    let playerGroup, playerGun, playerBodyMat, playerHead;
+    let portalMesh = null;
+    let builtRevision = -1;
+
+    const platformMeshes = new Map();
+    const icicleMeshes = new Map();
+    const enemyMeshes = new Map();
+    const crystalMeshes = new Map();
+    const bulletMeshes = new Map();
+    const enemyBulletMeshes = new Map();
+    let bossMesh = null;
+    const particlePool = [];
+
+    const raycaster = new THREE.Raycaster();
+    const playPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    const hitVec = new THREE.Vector3();
+
+    // Shared geometries
+    const geoBox = new THREE.BoxGeometry(1, 1, 1);
+    const geoCone = new THREE.ConeGeometry(0.36, 1.85, 5);
+    const geoOct = new THREE.OctahedronGeometry(0.38, 0);
+    const geoSphere = new THREE.SphereGeometry(0.24, 8, 8);
+    const geoPortal = new THREE.TorusGeometry(1.05, 0.18, 10, 20);
+
+    function init() {
+      const wrap = document.getElementById('canvas-wrap');
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(wrap.clientWidth, wrap.clientHeight);
+      wrap.appendChild(renderer.domElement);
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x071324);
+      scene.fog = new THREE.FogExp2(0x071324, 0.014);
+
+      const aspect = wrap.clientWidth / Math.max(1, wrap.clientHeight);
+      const vs = CONFIG.CAM_VIEW_SIZE;
+      camera = new THREE.OrthographicCamera(-vs * aspect, vs * aspect, vs, -vs, 0.1, 140);
+
+      ambientLight = new THREE.AmbientLight(0x8ac8f0, 0.72);
+      scene.add(ambientLight);
+
+      dirLight = new THREE.DirectionalLight(0xe4f7ff, 0.95);
+      dirLight.position.set(14, 24, 16);
+      scene.add(dirLight);
+
+      const rimLight = new THREE.DirectionalLight(0x4be1ff, 0.45);
+      rimLight.position.set(-14, 8, -12);
+      scene.add(rimLight);
+
+      muzzleLight = new THREE.PointLight(0xffcc55, 0, 7);
+      scene.add(muzzleLight);
+
+      levelGroup = new THREE.Group();
+      dynamicGroup = new THREE.Group();
+      scene.add(levelGroup);
+      scene.add(dynamicGroup);
+
+      buildPlayerMesh();
+
+      // Pre-allocate particle meshes for smooth GC-free effects
+      for (let i = 0; i < CONFIG.MAX_PARTICLES; i++) {
+        const m = new THREE.Mesh(geoBox, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        m.visible = false;
+        scene.add(m);
+        particlePool.push(m);
+      }
+
+      window.addEventListener('resize', onResize);
+    }
+
+    function onResize() {
+      const wrap = document.getElementById('canvas-wrap');
+      const w = wrap.clientWidth;
+      const h = Math.max(1, wrap.clientHeight);
+      renderer.setSize(w, h);
+      updateCameraProjection();
+    }
+
+    function updateCameraProjection() {
+      const wrap = document.getElementById('canvas-wrap');
+      const aspect = wrap.clientWidth / Math.max(1, wrap.clientHeight);
+      const vs = CONFIG.CAM_VIEW_SIZE * state.camZoom;
+      camera.left = -vs * aspect;
+      camera.right = vs * aspect;
+      camera.top = vs;
+      camera.bottom = -vs;
+      camera.updateProjectionMatrix();
+    }
+
+    function buildPlayerMesh() {
+      playerGroup = new THREE.Group();
+      playerBodyMat = new THREE.MeshLambertMaterial({ color: 0xff8c42 });
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.82, 0.56), playerBodyMat);
+      torso.position.y = -0.05;
+      playerGroup.add(torso);
+
+      // Fur hood & visor
+      playerHead = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.52, 0.52), new THREE.MeshLambertMaterial({ color: 0xdaf4ff }));
+      playerHead.position.y = 0.55;
+      playerGroup.add(playerHead);
+
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.2, 0.55), new THREE.MeshBasicMaterial({ color: 0x16324f }));
+      visor.position.set(0.16, 0.56, 0);
+      playerGroup.add(visor);
+
+      const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.16, 0.62), new THREE.MeshLambertMaterial({ color: 0x3ae2ff }));
+      scarf.position.y = 0.28;
+      playerGroup.add(scarf);
+
+      // Pistol pivot
+      playerGun = new THREE.Group();
+      playerGun.position.set(0, 0.1, 0.22);
+      const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.16, 0.16), new THREE.MeshLambertMaterial({ color: 0xd0e4f2 }));
+      barrel.position.set(0.36, 0, 0);
+      const glowTip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.18, 0.18), new THREE.MeshBasicMaterial({ color: 0xffd866 }));
+      glowTip.position.set(0.68, 0, 0);
+      playerGun.add(barrel);
+      playerGun.add(glowTip);
+      playerGroup.add(playerGun);
+
+      scene.add(playerGroup);
+    }
+
+    function clearGroup(group) {
+      while (group.children.length > 0) {
+        const ch = group.children[0];
+        group.remove(ch);
+      }
+    }
+
+    function rebuildLevelScene() {
+      builtRevision = state.levelRevision;
+      clearGroup(levelGroup);
+      clearGroup(dynamicGroup);
+      platformMeshes.clear();
+      icicleMeshes.clear();
+      enemyMeshes.clear();
+      crystalMeshes.clear();
+      bulletMeshes.clear();
+      enemyBulletMeshes.clear();
+      bossMesh = null;
+      portalMesh = null;
+
+      const cfg = CONFIG.LEVELS[state.levelIndex];
+      scene.background = new THREE.Color(cfg.bg);
+      scene.fog = new THREE.FogExp2(cfg.fog, 0.013);
+      ambientLight.color.setHex(cfg.ambient);
+      dirLight.color.setHex(cfg.keyLight);
+
+      // Background cavern wall & stalactite columns for isometric depth
+      const wallMat = new THREE.MeshLambertMaterial({ color: cfg.wall });
+      const pillarMat = new THREE.MeshLambertMaterial({ color: cfg.stone });
+      const glowMat = new THREE.MeshBasicMaterial({ color: cfg.ice });
+      const totalSpan = state.arenaRightX + 20;
+
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(totalSpan + 26, 26, 2), wallMat);
+      backWall.position.set(totalSpan * 0.45, 3, -5.5);
+      levelGroup.add(backWall);
+
+      const ceiling = new THREE.Mesh(new THREE.BoxGeometry(totalSpan + 26, 3.2, 8.5), wallMat);
+      ceiling.position.set(totalSpan * 0.45, 11.4, -1.5);
+      levelGroup.add(ceiling);
+
+      const rng = makeRng(state.levelIndex * 911 + 42);
+      for (let x = -8; x < totalSpan; x += 6.5) {
+        const h = 4 + rng() * 6;
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.8 + rng() * 1.6, h, 2.2), pillarMat);
+        pillar.position.set(x, -6 + h * 0.5, -3.5 - rng() * 1.4);
+        levelGroup.add(pillar);
+
+        if (rng() < 0.55) {
+          const crystal = new THREE.Mesh(geoOct, glowMat);
+          crystal.scale.set(0.7, 1.8, 0.7);
+          crystal.position.set(x + 1.2, 1.5 + rng() * 5.0, -4.1);
+          levelGroup.add(crystal);
+        }
+      }
+
+      // Platform meshes (with snow/ice top cap for crisp isometric edge readability)
+      const stoneMat = new THREE.MeshLambertMaterial({ color: cfg.stone });
+      const iceMat = new THREE.MeshLambertMaterial({ color: cfg.ice, emissive: 0x0b3a4a });
+      const crumbleMat = new THREE.MeshLambertMaterial({ color: 0xb6e2f5, emissive: 0x1a2c3d });
+      const snowCapMat = new THREE.MeshLambertMaterial({ color: 0xe6f9ff });
+
+      for (let i = 0; i < state.platforms.length; i++) {
+        const pl = state.platforms[i];
+        const grp = new THREE.Group();
+        const mat = pl.type === 'ice' ? iceMat : (pl.type === 'crumble' ? crumbleMat : stoneMat);
+        const body = new THREE.Mesh(new THREE.BoxGeometry(pl.w, pl.h, 2.6), mat);
+        grp.add(body);
+
+        const cap = new THREE.Mesh(
+          new THREE.BoxGeometry(pl.w + 0.08, 0.18, 2.68),
+          pl.type === 'ice' ? glowMat : snowCapMat
+        );
+        cap.position.y = pl.h * 0.5 - 0.06;
+        grp.add(cap);
+
+        grp.position.set(pl.x, pl.y, 0);
+        levelGroup.add(grp);
+        platformMeshes.set(pl.id, grp);
+      }
+    }
+
+    function createEnemyMesh(e) {
+      const grp = new THREE.Group();
+      if (e.kind === 'bat') {
+        const bodyMat = new THREE.MeshLambertMaterial({ color: 0x4b2c66 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.52, 0.52), bodyMat);
+        grp.add(body);
+        const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 0.36), bodyMat);
+        wingL.position.set(-0.52, 0.08, 0);
+        const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.12, 0.36), bodyMat);
+        wingR.position.set(0.52, 0.08, 0);
+        grp.add(wingL); grp.add(wingR);
+        const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff4466 });
+        const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.12), eyeMat);
+        eyeL.position.set(-0.14, 0.06, 0.26);
+        const eyeR = eyeL.clone(); eyeR.position.x = 0.14;
+        grp.add(eyeL); grp.add(eyeR);
+        grp.userData = { wingL, wingR, bodyMat, baseColor: 0x4b2c66 };
+      } else {
+        const bodyMat = new THREE.MeshLambertMaterial({ color: 0x3ec8e8 });
+        const shell = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.68, 0.85), bodyMat);
+        grp.add(shell);
+        const spike = new THREE.Mesh(geoOct, new THREE.MeshLambertMaterial({ color: 0xc2f8ff }));
+        spike.position.y = 0.45; spike.scale.set(0.8, 1.1, 0.8);
+        grp.add(spike);
+        grp.userData = { bodyMat, baseColor: 0x3ec8e8 };
+      }
+      dynamicGroup.add(grp);
+      return grp;
+    }
+
+    function createBossMesh(b) {
+      const grp = new THREE.Group();
+      const colors = {
+        matriarch: 0x7b3fa8, sentinel: 0x42a8e8, wraith: 0x2de0b5, yeti: 0xd8ecff, leviathan: 0xff4d88
+      };
+      const baseColor = colors[b.type] || 0x66ddff;
+      const bodyMat = new THREE.MeshLambertMaterial({ color: baseColor, emissive: 0x101828 });
+      const core = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.85, b.h * 0.82, 1.7), bodyMat);
+      grp.add(core);
+
+      const crown = new THREE.Mesh(geoOct, new THREE.MeshBasicMaterial({ color: 0xfff088 }));
+      crown.scale.set(1.2, 1.5, 1.2);
+      crown.position.y = b.h * 0.55;
+      grp.add(crown);
+
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2244 });
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.24, 0.25), eyeMat);
+      eyeL.position.set(-0.48, 0.2, 0.85);
+      const eyeR = eyeL.clone(); eyeR.position.x = 0.48;
+      grp.add(eyeL); grp.add(eyeR);
+
+      // Wings or arms
+      const armL = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.45, 0.7), bodyMat);
+      armL.position.set(-b.w * 0.65, 0.1, 0);
+      const armR = armL.clone(); armR.position.x = b.w * 0.65;
+      grp.add(armL); grp.add(armR);
+
+      grp.userData = { bodyMat, baseColor, armL, armR, crown };
+      dynamicGroup.add(grp);
+      return grp;
+    }
+
+    function syncMap(list, map, factory, updater) {
+      const activeIds = new Set();
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        activeIds.add(item.id);
+        let mesh = map.get(item.id);
+        if (!mesh) {
+          mesh = factory(item);
+          map.set(item.id, mesh);
+        }
+        updater(mesh, item);
+      }
+      map.forEach((mesh, id) => {
+        if (!activeIds.has(id)) {
+          dynamicGroup.remove(mesh);
+          map.delete(id);
+        }
+      });
+    }
+
+    function render() {
+      if (builtRevision !== state.levelRevision) rebuildLevelScene();
+
+      // Update platforms (crumble shake & visibility)
+      for (let i = 0; i < state.platforms.length; i++) {
+        const pl = state.platforms[i];
+        const m = platformMeshes.get(pl.id);
+        if (!m) continue;
+        m.visible = !pl.fallen;
+        if (!pl.fallen && pl.crumbleTimer > 0) {
+          m.position.x = pl.x + (Math.random() - 0.5) * 0.18;
+          m.position.y = pl.y + (Math.random() - 0.5) * 0.12;
+        } else {
+          m.position.set(pl.x, pl.y, 0);
+        }
+      }
+
+      // Update player
+      const p = state.player;
+      playerGroup.position.set(p.x, p.y, 0);
+      playerGroup.scale.x = p.facing;
+      playerGroup.visible = p.invulnTimer <= 0 || Math.floor(p.invulnTimer * 18) % 2 === 0;
+      playerBodyMat.color.setHex(p.hitFlash > 0 ? 0xffffff : 0xff8c42);
+      const aimAngle = Math.atan2(p.aimY, Math.abs(p.aimX));
+      playerGun.rotation.z = clamp(aimAngle, -1.1, 1.1);
+      playerHead.position.y = 0.55 + Math.sin(p.walkPhase) * (p.grounded && Math.abs(p.vx) > 0.5 ? 0.05 : 0);
+
+      if (p.muzzleFlash > 0) {
+        muzzleLight.position.set(p.x + p.aimX * 0.9, p.y + 0.15 + p.aimY * 0.7, 0.8);
+        muzzleLight.intensity = 2.6;
+      } else {
+        muzzleLight.intensity = 0;
+      }
+
+      // Sync icicles
+      syncMap(state.icicles, icicleMeshes, () => {
+        const m = new THREE.Mesh(geoCone, new THREE.MeshLambertMaterial({ color: 0xaef6ff, emissive: 0x16445c }));
+        m.rotation.x = Math.PI;
+        dynamicGroup.add(m);
+        return m;
+      }, (m, ic) => {
+        const jitter = ic.state === 'shaking' ? (Math.random() - 0.5) * 0.18 : 0;
+        m.position.set(ic.x + jitter, ic.y, 0);
+      });
+
+      // Sync enemies
+      syncMap(state.enemies, enemyMeshes, createEnemyMesh, (m, e) => {
+        m.position.set(e.x, e.y, 0);
+        m.userData.bodyMat.color.setHex(e.hitFlash > 0 ? 0xffffff : m.userData.baseColor);
+        if (e.kind === 'bat') {
+          const flap = Math.sin(e.phase * 3.4) * 0.65;
+          m.userData.wingL.rotation.z = flap;
+          m.userData.wingR.rotation.z = -flap;
+        }
+      });
+
+      // Sync crystals
+      const activeCrystals = state.crystals.filter(c => !c.collected);
+      syncMap(activeCrystals, crystalMeshes, () => {
+        const m = new THREE.Mesh(geoOct, new THREE.MeshBasicMaterial({ color: 0x7cf6ff }));
+        dynamicGroup.add(m);
+        return m;
+      }, (m, c) => {
+        m.position.set(c.x, c.y + Math.sin(c.bobPhase) * 0.2, 0);
+        m.rotation.y = c.bobPhase * 0.8;
+      });
+
+      // Sync player bullets
+      syncMap(state.bullets, bulletMeshes, () => {
+        const m = new THREE.Mesh(geoSphere, new THREE.MeshBasicMaterial({ color: 0xffe46b }));
+        dynamicGroup.add(m);
+        return m;
+      }, (m, bu) => { m.position.set(bu.x, bu.y, 0.1); });
+
+      // Sync enemy bullets
+      syncMap(state.enemyBullets, enemyBulletMeshes, (eb) => {
+        const m = new THREE.Mesh(geoOct, new THREE.MeshBasicMaterial({ color: eb.color }));
+        m.scale.setScalar(0.85);
+        dynamicGroup.add(m);
+        return m;
+      }, (m, eb) => {
+        m.position.set(eb.x, eb.y, 0.1);
+        m.rotation.z += 0.15;
+      });
+
+      // Sync boss
+      if (state.boss && state.boss.alive) {
+        if (!bossMesh) bossMesh = createBossMesh(state.boss);
+        bossMesh.visible = true;
+        bossMesh.position.set(state.boss.x, state.boss.y, 0);
+        bossMesh.userData.bodyMat.color.setHex(state.boss.hitFlash > 0 ? 0xffffff : bossMesh.userData.baseColor);
+        const swing = Math.sin(state.boss.animPhase * 2.2) * 0.45;
+        bossMesh.userData.armL.rotation.z = swing;
+        bossMesh.userData.armR.rotation.z = -swing;
+        bossMesh.userData.crown.rotation.y = state.boss.animPhase;
+      } else if (bossMesh) {
+        bossMesh.visible = false;
+      }
+
+      // Sync exit portal
+      if (state.portal) {
+        if (!portalMesh) {
+          portalMesh = new THREE.Mesh(geoPortal, new THREE.MeshBasicMaterial({ color: 0x7cf6ff }));
+          dynamicGroup.add(portalMesh);
+        }
+        portalMesh.visible = true;
+        portalMesh.position.set(state.portal.x, state.portal.y, 0);
+        portalMesh.rotation.z = state.portal.phase;
+        const s = 1 + Math.sin(state.portal.phase * 2) * 0.08;
+        portalMesh.scale.set(s, s, 1);
+      } else if (portalMesh) {
+        portalMesh.visible = false;
+      }
+
+      // Sync particles
+      for (let i = 0; i < particlePool.length; i++) {
+        const m = particlePool[i];
+        if (i < state.particles.length) {
+          const pt = state.particles[i];
+          m.visible = true;
+          m.position.set(pt.x, pt.y, pt.z);
+          m.material.color.setHex(pt.color);
+          const sc = pt.size * clamp(pt.life / pt.maxLife, 0.15, 1);
+          m.scale.setScalar(sc);
+        } else {
+          m.visible = false;
+        }
+      }
+
+      // Update isometric camera with short tasteful shake
+      updateCameraProjection();
+      const sx = state.shakeAmp > 0 ? (Math.random() - 0.5) * state.shakeAmp : 0;
+      const sy = state.shakeAmp > 0 ? (Math.random() - 0.5) * state.shakeAmp : 0;
+      camera.position.set(
+        state.camX + CONFIG.CAM_OFFSET_X + sx,
+        state.camY + CONFIG.CAM_OFFSET_Y + sy,
+        CONFIG.CAM_OFFSET_Z
+      );
+      camera.lookAt(state.camX + sx * 0.4, state.camY + sy * 0.4, 0);
+
+      renderer.render(scene, camera);
+    }
+
+    function screenToWorld(ndcX, ndcY) {
+      if (!camera) return null;
+      raycaster.setFromCamera({ x: ndcX, y: ndcY }, camera);
+      const hit = raycaster.ray.intersectPlane(playPlane, hitVec);
+      return hit ? { x: hit.x, y: hit.y } : null;
+    }
+
+    return { init, render, screenToWorld };
+  })();
+
+  /* =========================================================================
+     8. HUD & OVERLAY UI CONTROLLER
+     ========================================================================= */
+  const UI = (function() {
+    const elHearts = document.getElementById('hearts');
+    const elLevel = document.getElementById('hud-level');
+    const elScore = document.getElementById('hud-score');
+    const elBest = document.getElementById('hud-best');
+    const elHint = document.getElementById('hint-banner');
+    const elFlash = document.getElementById('damage-flash');
+    const elBossHud = document.getElementById('boss-hud');
+    const elBossTitle = document.getElementById('boss-title');
+    const elBossHpText = document.getElementById('boss-hp-text');
+    const elBossBar = document.getElementById('boss-bar-fill');
+    const btnMusic = document.getElementById('btn-music');
+    const btnSfx = document.getElementById('btn-sfx');
+
+    const overlays = {
+      title: document.getElementById('overlay-title'),
+      pause: document.getElementById('overlay-pause'),
+      gameover: document.getElementById('overlay-gameover'),
+      victory: document.getElementById('overlay-victory')
+    };
+
+    function showOverlay(name) {
+      Object.keys(overlays).forEach(k => overlays[k].classList.toggle('active', k === name));
+      document.getElementById('title-best').textContent = `HIGH SCORE: ${state.highScore}`;
+      document.getElementById('gameover-score').textContent = `SCORE: ${state.score} • BEST: ${state.highScore}`;
+      document.getElementById('victory-score').textContent = `FINAL SCORE: ${state.score} • BEST: ${state.highScore}`;
+      document.getElementById('gameover-msg').textContent =
+        `Reached Level ${state.levelIndex + 1} (${CONFIG.LEVELS[state.levelIndex].name}).`;
+    }
+
+    function updateMuteButtons() {
+      const mm = AudioEngine.isMusicMuted();
+      const sm = AudioEngine.isSfxMuted();
+      btnMusic.textContent = mm ? '♪ OFF' : '♪ ON';
+      btnMusic.classList.toggle('muted', mm);
+      btnSfx.textContent = sm ? '🔇 OFF' : '🔊 ON';
+      btnSfx.classList.toggle('muted', sm);
+    }
+
+    function sync() {
+      const hp = state.player.hp;
+      const maxHp = state.player.maxHp;
+      elHearts.textContent = '♥'.repeat(hp) + '♡'.repeat(Math.max(0, maxHp - hp));
+      elLevel.textContent = `${state.levelIndex + 1}/${CONFIG.LEVELS.length}`;
+      elScore.textContent = String(state.score);
+      elBest.textContent = String(state.highScore);
+      elFlash.style.opacity = String(clamp(state.damageFlash * 2.2, 0, 0.85));
+
+      if (state.hintTimer > 0 && state.mode === 'playing') {
+        elHint.textContent = state.hintText;
+        elHint.style.opacity = '1';
+      } else {
+        elHint.style.opacity = '0';
+      }
+
+      if (state.bossActive && state.boss && state.boss.alive && state.mode === 'playing') {
+        elBossHud.style.display = 'block';
+        const pct = Math.max(0, Math.ceil((state.boss.hp / Math.max(1, state.boss.maxHp)) * 100));
+        elBossTitle.textContent = state.boss.name.toUpperCase();
+        elBossHpText.textContent = `${pct}%`;
+        elBossBar.style.width = `${pct}%`;
+      } else {
+        elBossHud.style.display = 'none';
+      }
+    }
+
+    return { showOverlay, sync, updateMuteButtons };
+  })();
+
+  /* =========================================================================
+     9. GAME LIFECYCLE, INPUT & MAIN LOOP
+     ========================================================================= */
+  function clearHeldInputs() {
+    input.left = input.right = input.up = input.down = false;
+    input.jumpHeld = input.jumpPressed = input.jumpReleased = false;
+    input.shootKey = input.mouseDown = false;
+  }
+
+  function startNewGame() {
+    AudioEngine.unlock();
+    clearHeldInputs();
+    const best = Math.max(state.highScore, loadHighScore());
+    state = createInitialState();
+    state.highScore = best;
+    state.mode = 'playing';
+    UI.showOverlay(null);
+    buildLevel(0);
+    UI.sync();
+  }
+
+  function pauseGame() {
+    if (state.mode !== 'playing') return;
+    state.mode = 'paused';
+    clearHeldInputs();
+    AudioEngine.stopMusic();
+    UI.showOverlay('pause');
+  }
+
+  function resumeGame() {
+    if (state.mode !== 'paused') return;
+    AudioEngine.unlock();
+    state.mode = 'playing';
+    UI.showOverlay(null);
+    const cfg = CONFIG.LEVELS[state.levelIndex];
+    AudioEngine.startMusic(state.bossActive ? cfg.musicRoot * 1.06 : cfg.musicRoot, state.bossActive);
+  }
+
+  function bindInputs() {
+    window.addEventListener('keydown', (e) => {
+      AudioEngine.unlock();
+      const code = e.code;
+
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(code)) {
+        e.preventDefault();
+      }
+      if (code === 'KeyP' || code === 'Escape') {
+        if (state.mode === 'playing') pauseGame();
+        else if (state.mode === 'paused') resumeGame();
+        return;
+      }
+      if (code === 'KeyR' && state.mode !== 'title') {
+        startNewGame();
+        return;
+      }
+      if (code === 'KeyM') { AudioEngine.toggleMusic(); UI.updateMuteButtons(); return; }
+      if (code === 'KeyN') { AudioEngine.toggleSfx(); UI.updateMuteButtons(); return; }
+      if (state.mode === 'title' && (code === 'Enter' || code === 'Space')) {
+        startNewGame();
+        return;
+      }
+
+      if (code === 'KeyA' || code === 'ArrowLeft') input.left = true;
+      if (code === 'KeyD' || code === 'ArrowRight') input.right = true;
+      if (code === 'KeyW' || code === 'ArrowUp') {
+        input.up = true;
+        if (!input.jumpHeld) input.jumpPressed = true;
+        input.jumpHeld = true;
+      }
+      if (code === 'Space') {
+        if (!input.jumpHeld) input.jumpPressed = true;
+        input.jumpHeld = true;
+      }
+      if (code === 'KeyS' || code === 'ArrowDown') input.down = true;
+      if (code === 'KeyJ' || code === 'KeyZ' || code === 'KeyF') {
+        input.mouseActive = false;
+        input.shootKey = true;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const code = e.code;
+      if (code === 'KeyA' || code === 'ArrowLeft') input.left = false;
+      if (code === 'KeyD' || code === 'ArrowRight') input.right = false;
+      if (code === 'KeyW' || code === 'ArrowUp') {
+        input.up = false;
+        if (input.jumpHeld) input.jumpReleased = true;
+        input.jumpHeld = false;
+      }
+      if (code === 'Space') {
+        if (input.jumpHeld) input.jumpReleased = true;
+        input.jumpHeld = false;
+      }
+      if (code === 'KeyS' || code === 'ArrowDown') input.down = false;
+      if (code === 'KeyJ' || code === 'KeyZ' || code === 'KeyF') input.shootKey = false;
+    });
+
+    const wrap = document.getElementById('canvas-wrap');
+    wrap.addEventListener('mousemove', (e) => {
+      const rect = wrap.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      input.mouseNdcX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      input.mouseNdcY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      input.mouseActive = true;
+    });
+    wrap.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      AudioEngine.unlock();
+      if (state.mode === 'playing') {
+        input.mouseActive = true;
+        input.mouseDown = true;
+      }
+    });
+    window.addEventListener('mouseup', () => { input.mouseDown = false; });
+    window.addEventListener('blur', () => { pauseGame(); });
+
+    // Button listeners
+    document.getElementById('btn-start').addEventListener('click', startNewGame);
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+    document.getElementById('btn-pause-restart').addEventListener('click', startNewGame);
+    document.getElementById('btn-retry').addEventListener('click', startNewGame);
+    document.getElementById('btn-play-again').addEventListener('click', startNewGame);
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (state.mode === 'playing') pauseGame();
+      else if (state.mode === 'paused') resumeGame();
+    });
+    document.getElementById('btn-music').addEventListener('click', () => {
+      AudioEngine.unlock(); AudioEngine.toggleMusic(); UI.updateMuteButtons();
+    });
+    document.getElementById('btn-sfx').addEventListener('click', () => {
+      AudioEngine.unlock(); AudioEngine.toggleSfx(); UI.updateMuteButtons();
+    });
+  }
+
+  let lastTime = 0;
+  let accumulator = 0;
+
+  function loop(now) {
+    window.requestAnimationFrame(loop);
+    if (!lastTime) lastTime = now;
+    const rawDt = Math.min(CONFIG.MAX_FRAME_DT, Math.max(0, (now - lastTime) / 1000));
+    lastTime = now;
+
+    if (state.mode === 'playing') {
+      accumulator += rawDt;
+      while (accumulator >= CONFIG.FIXED_DT) {
+        stepSimulation(CONFIG.FIXED_DT);
+        accumulator -= CONFIG.FIXED_DT;
+      }
+    } else {
+      accumulator = 0;
+      // Gentle idle camera drift on title screen
+      if (state.mode === 'title') {
+        state.camX = 6 + Math.sin(now * 0.00035) * 3.5;
+        state.camY = 2.6 + Math.cos(now * 0.00028) * 0.5;
+      }
+    }
+
+    Renderer.render();
+    UI.sync();
+  }
+
+  // Bootstrap
+  if (typeof THREE !== 'undefined') {
+    Renderer.init();
+    buildLevel(0);
+    bindInputs();
+    UI.updateMuteButtons();
+    UI.showOverlay('title');
+    UI.sync();
+    window.requestAnimationFrame(loop);
+  } else {
+    document.getElementById('overlay-title').querySelector('.subtitle').textContent =
+      'Three.js failed to load. Please check your internet connection and reload.';
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675" width="1200" height="675">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#040a16"/>
+      <stop offset="55%" stop-color="#081a30"/>
+      <stop offset="100%" stop-color="#030710"/>
+    </linearGradient>
+    <radialGradient id="auroraGlow" cx="62%" cy="30%" r="55%">
+      <stop offset="0%" stop-color="#4be1ff" stop-opacity="0.28"/>
+      <stop offset="45%" stop-color="#5effd6" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#050a14" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bossGlow" cx="78%" cy="46%" r="28%">
+      <stop offset="0%" stop-color="#ff335c" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#ff335c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="iceTop" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#9cf9ff"/>
+      <stop offset="100%" stop-color="#38c6f4"/>
+    </linearGradient>
+    <linearGradient id="iceSide" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1f5d84"/>
+      <stop offset="100%" stop-color="#0c253d"/>
+    </linearGradient>
+    <linearGradient id="icicleGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#d8fbff"/>
+      <stop offset="55%" stop-color="#5ee4ff"/>
+      <stop offset="100%" stop-color="#1978a8"/>
+    </linearGradient>
+    <linearGradient id="laserGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#ffd866"/>
+      <stop offset="100%" stop-color="#7cf6ff"/>
+    </linearGradient>
+    <pattern id="scanlines" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="rgba(0,0,0,0)"/>
+      <rect y="2" width="4" height="2" fill="rgba(0,0,0,0.22)"/>
+    </pattern>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Cavern backdrop -->
+  <rect width="1200" height="675" fill="url(#bgGrad)"/>
+  <rect width="1200" height="675" fill="url(#auroraGlow)"/>
+  <rect width="1200" height="675" fill="url(#bossGlow)"/>
+
+  <!-- Distant cavern ridges -->
+  <polygon points="0,420 140,310 290,370 460,260 660,340 840,235 1030,320 1200,250 1200,675 0,675" fill="#08172a" opacity="0.85"/>
+  <polygon points="0,480 190,390 380,450 570,360 770,430 980,350 1200,415 1200,675 0,675" fill="#0b2038" opacity="0.9"/>
+
+  <!-- Ceiling rock & hanging icicles -->
+  <polygon points="0,0 1200,0 1200,88 1060,62 910,96 740,54 580,86 420,48 250,82 110,56 0,92" fill="#091628"/>
+  <g fill="url(#icicleGrad)" opacity="0.92">
+    <polygon points="140,60 156,168 172,62"/>
+    <polygon points="265,78 278,195 292,76"/>
+    <polygon points="445,52 464,178 482,56"/>
+    <polygon points="620,76 634,158 648,74"/>
+    <polygon points="790,62 808,186 826,64"/>
+    <polygon points="1015,66 1032,162 1048,64"/>
+  </g>
+  <!-- Falling icicle with motion streaks -->
+  <g filter="url(#glow)">
+    <line x1="518" y1="155" x2="518" y2="215" stroke="#7cf6ff" stroke-width="2" stroke-dasharray="8 6" opacity="0.6"/>
+    <polygon points="504,225 518,305 532,225" fill="url(#icicleGrad)"/>
+  </g>
+
+  <!-- Isometric icy platforms -->
+  <!-- Left platform -->
+  <g>
+    <polygon points="110,490 420,490 460,520 150,520" fill="url(#iceTop)"/>
+    <polygon points="110,490 150,520 150,575 110,545" fill="#143c5c"/>
+    <polygon points="150,520 460,520 460,575 150,575" fill="url(#iceSide)"/>
+    <line x1="110" y1="490" x2="420" y2="490" stroke="#d9fcff" stroke-width="2.5"/>
+  </g>
+  <!-- Middle stepping platform -->
+  <g>
+    <polygon points="500,435 675,435 705,458 530,458" fill="url(#iceTop)"/>
+    <polygon points="500,435 530,458 530,495 500,472" fill="#143c5c"/>
+    <polygon points="530,458 705,458 705,495 530,495" fill="url(#iceSide)"/>
+  </g>
+  <!-- Right boss arena platform -->
+  <g>
+    <polygon points="745,480 1110,480 1150,512 785,512" fill="url(#iceTop)"/>
+    <polygon points="745,480 785,512 785,575 745,543" fill="#143c5c"/>
+    <polygon points="785,512 1150,512 1150,575 785,575" fill="url(#iceSide)"/>
+  </g>
+
+  <!-- Glowing frost crystals -->
+  <g filter="url(#glow)">
+    <polygon points="210,496 222,452 236,496" fill="#5effd6"/>
+    <polygon points="230,496 244,468 256,496" fill="#7cf6ff"/>
+    <polygon points="585,440 598,402 612,440" fill="#ffd866"/>
+    <polygon points="1030,486 1044,442 1058,486" fill="#7cf6ff"/>
+  </g>
+
+  <!-- Explorer character on left platform -->
+  <g transform="translate(310, 412)">
+    <!-- Legs -->
+    <rect x="-10" y="54" width="9" height="28" rx="3" fill="#1d3557"/>
+    <rect x="3" y="54" width="9" height="28" rx="3" fill="#1d3557"/>
+    <!-- Parka body -->
+    <rect x="-16" y="18" width="34" height="40" rx="8" fill="#2cb9e6" stroke="#aef8ff" stroke-width="2"/>
+    <!-- Scarf -->
+    <rect x="-14" y="16" width="30" height="8" rx="4" fill="#ff5c77"/>
+    <!-- Helmet/Head -->
+    <circle cx="1" cy="4" r="15" fill="#d9f7ff"/>
+    <rect x="-4" y="-3" width="16" height="9" rx="4" fill="#081a30"/>
+    <rect x="0" y="-1" width="9" height="4" rx="2" fill="#7cf6ff"/>
+    <!-- Pistol arm -->
+    <rect x="14" y="24" width="26" height="9" rx="3" fill="#e6faff"/>
+    <rect x="36" y="22" width="10" height="6" rx="2" fill="#ffd866"/>
+  </g>
+
+  <!-- Plasma shots firing toward boss -->
+  <g filter="url(#glow)">
+    <rect x="372" y="430" width="46" height="6" rx="3" fill="url(#laserGrad)"/>
+    <rect x="468" y="408" width="52" height="6" rx="3" fill="url(#laserGrad)" transform="rotate(-12 468 408)"/>
+    <rect x="588" y="382" width="56" height="6" rx="3" fill="url(#laserGrad)" transform="rotate(-12 588 382)"/>
+    <circle cx="364" cy="433" r="8" fill="#ffd866" opacity="0.85"/>
+  </g>
+
+  <!-- Cave Bats -->
+  <g fill="#7d64d6" stroke="#b9a8ff" stroke-width="1.5">
+    <path d="M405,270 Q425,246 445,268 Q465,246 485,270 Q462,276 445,286 Q428,276 405,270 Z"/>
+    <circle cx="439" cy="272" r="2.5" fill="#ff5c77" stroke="none"/>
+    <circle cx="451" cy="272" r="2.5" fill="#ff5c77" stroke="none"/>
+  </g>
+  <g fill="#7d64d6" stroke="#b9a8ff" stroke-width="1.5" transform="translate(215, -45) scale(0.85)">
+    <path d="M405,270 Q425,246 445,268 Q465,246 485,270 Q462,276 445,286 Q428,276 405,270 Z"/>
+    <circle cx="439" cy="272" r="2.5" fill="#ff5c77" stroke="none"/>
+    <circle cx="451" cy="272" r="2.5" fill="#ff5c77" stroke="none"/>
+  </g>
+
+  <!-- Frost Boss silhouette on right platform -->
+  <g transform="translate(915, 345)" filter="url(#glow)">
+    <!-- Icy spikes / crown -->
+    <polygon points="-52,-12 -74,-52 -28,-30" fill="#5ee4ff"/>
+    <polygon points="52,-12 74,-52 28,-30" fill="#5ee4ff"/>
+    <polygon points="-14,-44 0,-86 14,-44" fill="#9cf9ff"/>
+    <!-- Body -->
+    <polygon points="-58,12 -42,-44 42,-44 58,12 46,125 -46,125" fill="#17385c" stroke="#7cf6ff" stroke-width="3"/>
+    <!-- Glowing boss core -->
+    <polygon points="0,12 22,42 0,72 -22,42" fill="#ff335c"/>
+    <polygon points="0,24 12,42 0,60 -12,42" fill="#ffd866"/>
+    <!-- Glowing eyes -->
+    <polygon points="-28,-16 -10,-10 -22,-2" fill="#ff5c77"/>
+    <polygon points="28,-16 10,-10 22,-2" fill="#ff5c77"/>
+  </g>
+
+  <!-- Title & HUD overlay badge -->
+  <g>
+    <rect x="52" y="42" width="470" height="122" rx="14" fill="rgba(5,12,24,0.82)" stroke="#4be1ff" stroke-width="2.5"/>
+    <text x="80" y="100" font-family="'Courier New', Courier, monospace" font-size="42" font-weight="bold" fill="#7cf6ff" letter-spacing="2" filter="url(#glow)">ICE CAVE ESCAPE</text>
+    <text x="82" y="136" font-family="'Courier New', Courier, monospace" font-size="18" font-weight="bold" fill="#9bc4dc" letter-spacing="1.5">5 FROZEN CAVERNS • 360° AIM • 5 BOSSES</text>
+  </g>
+
+  <!-- Boss HP bar accent at bottom -->
+  <g>
+    <rect x="340" y="608" width="520" height="34" rx="8" fill="rgba(8,16,30,0.88)" stroke="#ff5c77" stroke-width="2"/>
+    <rect x="352" y="619" width="340" height="12" rx="4" fill="#ff476c"/>
+    <text x="706" y="630" font-family="'Courier New', Courier, monospace" font-size="14" font-weight="bold" fill="#ffb3c1">FROST BOSS 68%</text>
+  </g>
+
+  <!-- Subtle CRT scanlines and border -->
+  <rect width="1200" height="675" fill="url(#scanlines)"/>
+  <rect x="10" y="10" width="1180" height="655" rx="18" fill="none" stroke="#4be1ff" stroke-opacity="0.35" stroke-width="3"/>
+</svg>
